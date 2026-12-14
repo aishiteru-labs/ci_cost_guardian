@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "repositories": [
+    {
+      "repo": "pallets/flask",
+      "default_branch": "main",
+      "commit_sha": "49943b5a94413a530761350f04e896f76e8d620e",
+      "workflow_count": 5,
+      "workflows": [
+        ".github/workflows/lock.yaml",
+        ".github/workflows/pre-commit.yaml",
+        ".github/workflows/publish.yaml",
+        ".github/workflows/tests.yaml",
+        ".github/workflows/zizmor.yaml"
+      ]
+    },
+    {
+      "repo": "tiangolo/fastapi",
+      "default_branch": "master",
+      "commit_sha": "a11076c7e22a1d756f3641e7e4a8d8b4b886b229",
+      "workflow_count": 18,
+      "workflows": [
+        ".github/workflows/add-to-project.yml",
+        ".github/workflows/build-docs.yml",
+        ".github/workflows/bump-pre-commit-hooks.yml",
+        ".github/workflows/coverage-status.yml",
+        ".github/workflows/create-draft-release.yml",
+        ".github/workflows/deploy-docs.yml",
+        ".github/workflows/detect-conflicts.yml",
+        ".github/workflows/guard-dependencies.yml",
+        ".github/workflows/issue-manager.yml",
+        ".github/workflows/pre-commit.yml",
+        ".github/workflows/prepare-release.yml",
+        ".github/workflows/publish.yml",
+        ".github/workflows/sponsors.yml",
+        ".github/workflows/test-redistribute.yml",
+        ".github/workflows/test.yml",
+        ".github/workflows/topic-repos.yml",
+        ".github/workflows/translate.yml",
+        ".github/workflows/zizmor.yml"
+      ]
+    },
+    {
+      "repo": "astral-sh/ruff",
+      "default_branch": "main",
+      "commit_sha": "56fa04b14a2e392f63f1e1fc52f45020d5b13ac9",
+      "workflow_count": 30,
+      "workflows": [
+        ".github/workflows/ai-policy.yml",
+        ".github/workflows/build-binaries.yml",
+        ".github/workflows/build-docker.yml",
+        ".github/workflows/build-playground.yml",
+        ".github/workflows/build-wasm.yml",
+        ".github/workflows/ci.yaml",
+        ".github/workflows/daily_fuzz.yaml",
+        ".github/workflows/memory_report.yaml",
+        ".github/workflows/notify-dependents.yml",
+        ".github/workflows/promote-pull-request.yml",
+        ".github/workflows/publish-crates.yml",
+        ".github/workflows/publish-docs.yml",
+        ".github/workflows/publish-mirror.yml",
+        ".github/workflows/publish-playground.yml",
+        ".github/workflows/publish-pull-request-report.yml",
+        ".github/workflows/publish-pypi.yml",
+        ".github/workflows/publish-ty-playground.yml",
+        ".github/workflows/publish-versions.yml",
+        ".github/workflows/publish-wasm.yml",
+        ".github/workflows/pull-request-labels-and-title.yml",
+        ".github/workflows/pull-request-reviewers.yml",
+        ".github/workflows/release-prepare.yml",
+        ".github/workflows/release.yml",
+        ".github/workflows/sign-release-binaries.yml",
+        ".github/workflows/sync-ruff-dev.yml",
+        ".github/workflows/sync-ruff-security.yml",
+        ".github/workflows/sync_typeshed.yaml",
+        ".github/workflows/ty-ecosystem-analyzer.yaml",
+        ".github/workflows/typing_conformance.yaml",
+        ".github/workflows/update-pull-request-parent.yml"
+      ]
+    },
+    {
+      "repo": "junegunn/fzf",
+      "default_branch": "master",
+      "commit_sha": "96b2a98076a60bfd837fff21ffa57ca4c671c3ef",
+      "workflow_count": 8,
+      "workflows": [
+        ".github/workflows/codeql-analysis.yml",
+        ".github/workflows/depsreview.yaml",
+        ".github/workflows/labeler.yml",
+        ".github/workflows/linux.yml",
+        ".github/workflows/macos.yml",
+        ".github/workflows/release.yml",
+        ".github/workflows/typos.yml",
+        ".github/workflows/winget.yml"
+      ]
+    },
+    {
+      "repo": "expressjs/express",
+      "default_branch": "master",
+      "commit_sha": "43fca52d28a422c8be48fd489cbd4f2d6152bab6",
+      "workflow_count": 5,
+      "workflows": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/codeql.yml",
+        ".github/workflows/legacy.yml",
+        ".github/workflows/npm-publish.yml",
+        ".github/workflows/scorecard.yml"
+      ]
+    }
+  ]
+}

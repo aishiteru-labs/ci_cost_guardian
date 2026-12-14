@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "description": "Manual ground-truth labels for CI Cost Guardian v0.2 offline benchmark. Unlabeled corpus findings are reported separately and never auto-counted as TP.",
+  "labels": [
+    {
+      "workflow_id": "expressjs__express/.github/workflows/ci.yml",
+      "rule_id": "CCG006",
+      "location": "jobs.test.strategy.matrix",
+      "ground_truth": "TP",
+      "pattern": "matrix_no_paths_filter",
+      "rationale": "18-combination matrix on pull_request with no paths or paths-ignore filter."
+    },
+    {
+      "workflow_id": "expressjs__express/.github/workflows/ci.yml",
+      "rule_id": "CCG007",
+      "location": "jobs (lint, test)",
+      "ground_truth": "TP",
+      "pattern": "repeated_node_setup_no_cache",
+      "rationale": "Multiple jobs install Node dependencies without actions/cache or setup-node cache."
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/translate.yml",
+      "rule_id": "CCG007",
+      "location": "jobs (langs, translate)",
+      "ground_truth": "TP",
+      "pattern": "repeated_python_setup_no_cache",
+      "rationale": "Both langs and translate jobs install Python dependencies without caching."
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/sign-release-binaries.yml",
+      "rule_id": "CCG007",
+      "location": "jobs (verify-macos, verify-windows)",
+      "ground_truth": "UNCERTAIN",
+      "pattern": "release_verification_jobs",
+      "rationale": "Short-lived release signature verification jobs; caching overhead may outweigh benefit."
+    },
+    {
+      "workflow_id": "junegunn__fzf/.github/workflows/release.yml",
+      "rule_id": "CCG002",
+      "location": "jobs.release",
+      "ground_truth": "FP",
+      "pattern": "tag_release_macos_runner",
+      "rationale": "Tag-triggered release workflow likely builds/packages darwin release artifacts via goreleaser."
+    },
+    {
+      "workflow_id": "pallets__flask/.github/workflows/tests.yaml",
+      "rule_id": "CCG005",
+      "location": "on",
+      "ground_truth": "TN",
+      "pattern": "push_integration_branches_plus_pr",
+      "rationale": "push is scoped to integration branches ['main', 'stable']; not redundant with PR checks."
+    },
+    {
+      "workflow_id": "anti_patterns/.github/workflows/ap_ccg005_overlap.yml",
+      "rule_id": "CCG005",
+      "location": "on",
+      "ground_truth": "TP",
+      "pattern": "unscoped_push_plus_pr",
+      "rationale": "Curated anti-pattern: unscoped push + pull_request in same workflow."
+    },
+    {
+      "workflow_id": "anti_patterns/.github/workflows/ap_ccg006_matrix.yml",
+      "rule_id": "CCG006",
+      "location": "jobs.test.strategy.matrix",
+      "ground_truth": "TP",
+      "pattern": "matrix_no_paths_filter",
+      "rationale": "Curated anti-pattern: 4-combination matrix on pull_request without path filter."
+    },
+    {
+      "workflow_id": "anti_patterns/.github/workflows/ap_ccg007_cache.yml",
+      "rule_id": "CCG007",
+      "location": "jobs (lint, test)",
+      "ground_truth": "TP",
+      "pattern": "repeated_node_setup_no_cache",
+      "rationale": "Curated anti-pattern: 2 jobs running npm ci without cache."
+    }
+  ]
+}

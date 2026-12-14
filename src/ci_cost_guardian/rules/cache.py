@@ -1,0 +1,76 @@
+"""Regra CCG007 — Cache Intelligence (setup repetido sem cache por job)."""
+
+from __future__ import annotations
+
+from collections import defaultdict
+
+from ci_cost_guardian.models import Finding, JobContext, RepositoryContext, WorkflowContext
+
+
+class CacheIntelligenceRule:
+    """CCG007: Detecta jobs repetindo instalação do mesmo ecossistema sem cache individual."""
+
+    rule_id = "CCG007"
+    description = "Detecta setup repetido de dependências entre jobs sem uso de cache."
+
+    def evaluate(
+        self,
+        workflow_ctx: WorkflowContext,
+        repo_ctx: RepositoryContext,
+    ) -> list[Finding]:
+        del repo_ctx
+        findings: list[Finding] = []
+        wf = workflow_ctx.workflow
+
+        jobs_by_eco: dict[str, list[JobContext]] = defaultdict(list)
+        for job_ctx in workflow_ctx.jobs.values():
+            if job_ctx.job.is_reusable_call:
+                continue
+            for eco in job_ctx.ecosystems:
+                jobs_by_eco[eco].append(job_ctx)
+
+        for eco, job_list in jobs_by_eco.items():
+            if len(job_list) < 2:
+                continue
+
+            uncached_jobs = [j for j in job_list if not j.has_cache]
+            if not uncached_jobs:
+                continue
+
+            cached_ids = [j.job.id for j in job_list if j.has_cache]
+            uncached_ids = [j.job.id for j in uncached_jobs]
+            first_line = uncached_jobs[0].job.line_number
+
+            cached_note = (
+                f" (já com cache em: {', '.join(cached_ids)})" if cached_ids else ""
+            )
+            findings.append(
+                Finding(
+                    rule_id=self.rule_id,
+                    category="contextual_heuristic",
+                    severity="low",
+                    confidence="medium",
+                    file_path=wf.file_path,
+                    location=f"jobs ({', '.join(uncached_ids)})",
+                    line_number=first_line,
+                    evidence=(
+                        f"{len(uncached_ids)} de {len(job_list)} job(s) com setup '{eco}' "
+                        f"estão sem cache: {', '.join(uncached_ids)}{cached_note}."
+                    ),
+                    title=(
+                        f"Setup repetido de '{eco}' sem cache em {len(uncached_ids)} job(s)"
+                    ),
+                    explanation=(
+                        "Vários jobs independentes instalam dependências do mesmo ecossistema, "
+                        "mas os jobs apontados não possuem `actions/cache` nem cache nativo na "
+                        "action de setup."
+                    ),
+                    suggestion=(
+                        f"Habilite cache nativo na action de setup de '{eco}' ou configure "
+                        f"`actions/cache` especificamente nos jobs {', '.join(uncached_ids)} "
+                        "(mantendo os jobs separados para preservar paralelismo e isolamento)."
+                    ),
+                )
+            )
+
+        return findings
