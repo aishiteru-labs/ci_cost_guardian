@@ -59,6 +59,26 @@ ci-cost-guardian . --format json
 ci-cost-guardian . --fail-on medium
 ```
 
+## GitHub Action
+
+Use the composite action to analyze workflows in another repository:
+
+```yaml
+steps:
+  - uses: actions/checkout@v4
+  - uses: aishiteru-labs/ci_cost_guardian@v0.2.0
+    with:
+      target: .
+      format: terminal
+      fail-on: high
+```
+
+Inputs:
+
+- `target` (default: `.`): a workflow file, workflow directory, or repository root to analyze.
+- `format` (default: `terminal`): `terminal` or `json`.
+- `fail-on` (default: `high`): fail the step when a finding meets or exceeds this severity (`none`, `info`, `low`, `medium`, or `high`).
+
 ### Exit Codes
 - `0`: Analysis completed without breaching `--fail-on` threshold.
 - `1`: Findings met or exceeded `--fail-on` severity threshold.
@@ -67,11 +87,11 @@ ci-cost-guardian . --fail-on medium
 ## Example Output (Terminal & JSON)
 
 ```text
-1. [MEDIUM | confiança: medium | risco de alteração: moderate] CCG006 — Matriz de 18 combinações em PR sem filtro de paths
-   Onde: benchmarks/workflows/expressjs__express/.github/workflows/ci.yml:30 (jobs.test.strategy.matrix)
-   Categoria: contextual_heuristic
-   Evidência: Job 'test' define matriz estática com 18 combinações em pull_request sem filtro de paths.
-   Risco: ATENÇÃO a Required Status Checks: se este workflow for obrigatório na proteção de branch...
+1. [MEDIUM | confidence: medium | change risk: moderate] CCG006 — Static PR matrix with 18 combinations and no paths filter
+   Location: benchmarks/workflows/expressjs__express/.github/workflows/ci.yml:30 (jobs.test.strategy.matrix)
+   Category: contextual_heuristic
+   Evidence: Job 'test' defines a static matrix with 18 combinations on pull_request without a paths filter.
+   Risk: ATTENTION to Required Status Checks: if this workflow is required by branch protection...
 ```
 
 JSON output preserves all v0.1 top-level keys (`target`, `workflows_scanned`, `summary`, `findings`, `errors`, `disclaimer`) and adds `change_risk`, `risk_notes`, `expected_impact`, `validation_steps`, and `evidence_bundle` (`locations`, `derived_facts`, `assumptions`) to each finding.

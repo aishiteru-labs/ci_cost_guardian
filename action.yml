@@ -1,0 +1,42 @@
+name: CI Cost Guardian
+description: Analyze GitHub Actions workflows for potential waste and operational risks.
+inputs:
+  target:
+    description: Workflow file, workflow directory, or repository root to analyze.
+    required: false
+    default: "."
+  format:
+    description: Report format (terminal or json).
+    required: false
+    default: terminal
+  fail-on:
+    description: Minimum finding severity that fails the step.
+    required: false
+    default: high
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.11"
+    - name: Install CI Cost Guardian
+      shell: bash
+      run: python -m pip install "$GITHUB_ACTION_PATH"
+    - name: Analyze workflows
+      shell: bash
+      env:
+        INPUT_TARGET: ${{ inputs.target }}
+        INPUT_FORMAT: ${{ inputs.format }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+      run: |
+        set -euo pipefail
+        case "$INPUT_FORMAT" in
+          terminal) cli_format=text ;;
+          json) cli_format=json ;;
+          *)
+            echo "Unsupported format: $INPUT_FORMAT (expected terminal or json)." >&2
+            exit 2
+            ;;
+        esac
+        ci-cost-guardian "$INPUT_TARGET" --format "$cli_format" --fail-on "$INPUT_FAIL_ON"
