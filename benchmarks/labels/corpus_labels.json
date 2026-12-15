@@ -73,6 +73,286 @@
       "ground_truth": "TP",
       "pattern": "repeated_node_setup_no_cache",
       "rationale": "Curated anti-pattern: 2 jobs running npm ci without cache."
+    },
+    {
+      "workflow_id": "junegunn__fzf/.github/workflows/depsreview.yaml",
+      "rule_id": "CCG001",
+      "location": "Dependency Review",
+      "ground_truth": "TP",
+      "pattern": "pr_review_no_concurrency",
+      "rationale": "A PR runs checkout and dependency-review-action on every update. Neither the workflow nor dependency-review defines a concurrency group."
+    },
+    {
+      "workflow_id": "junegunn__fzf/.github/workflows/depsreview.yaml",
+      "rule_id": "CCG003",
+      "location": "jobs.dependency-review",
+      "ground_truth": "TP",
+      "pattern": "review_timeout",
+      "rationale": "The Ubuntu job invokes dependency-review-action@v5 without a job-level timeout."
+    },
+    {
+      "workflow_id": "junegunn__fzf/.github/workflows/typos.yml",
+      "rule_id": "CCG001",
+      "location": "Spell Check",
+      "ground_truth": "TP",
+      "pattern": "pr_spelling_no_concurrency",
+      "rationale": "The pull_request trigger starts a fresh crate-ci/typos scan without a group for successive commits."
+    },
+    {
+      "workflow_id": "junegunn__fzf/.github/workflows/typos.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.typos",
+      "ground_truth": "TP",
+      "pattern": "spelling_timeout",
+      "rationale": "The Spell Check with Typos job runs checkout and the pinned typos action on Ubuntu with no timeout-minutes."
+    },
+    {
+      "workflow_id": "junegunn__fzf/.github/workflows/labeler.yml",
+      "rule_id": "CCG001",
+      "location": "Label PRs",
+      "ground_truth": "UNCERTAIN",
+      "pattern": "labeler_side_effects",
+      "rationale": "pull_request_target includes synchronize and has no concurrency group. The labeler writes to PRs, so the YAML alone cannot establish whether interrupting an earlier update is safe."
+    },
+    {
+      "workflow_id": "junegunn__fzf/.github/workflows/labeler.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.label",
+      "ground_truth": "TP",
+      "pattern": "labeler_timeout",
+      "rationale": "The label job reads .github/labeler.yml through actions/labeler@v7. Its job configuration has no timeout."
+    },
+    {
+      "workflow_id": "junegunn__fzf/.github/workflows/linux.yml",
+      "rule_id": "CCG001",
+      "location": "build",
+      "ground_truth": "TP",
+      "pattern": "linux_pr_suite",
+      "rationale": "PRs to master and devel run Go, Ruby and tmux integration tests with no concurrency control at either level."
+    },
+    {
+      "workflow_id": "junegunn__fzf/.github/workflows/linux.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.build",
+      "ground_truth": "TP",
+      "pattern": "fuzz_limit_not_job_timeout",
+      "rationale": "The two -fuzztime=5s flags constrain individual Go fuzz runs. They do not limit package installation or the tmux integration job."
+    },
+    {
+      "workflow_id": "junegunn__fzf/.github/workflows/linux.yml",
+      "rule_id": "CCG005",
+      "location": "on",
+      "ground_truth": "TN",
+      "pattern": "integration_branch_push",
+      "rationale": "Push only targets master and devel. A feature-branch push is outside this filter even when its PR targets one of those branches."
+    },
+    {
+      "workflow_id": "junegunn__fzf/.github/workflows/macos.yml",
+      "rule_id": "CCG001",
+      "location": "Test fzf on macOS",
+      "ground_truth": "TP",
+      "pattern": "macos_pr_suite",
+      "rationale": "The PR suite targeting master runs Homebrew, Rubocop and integration tests without a workflow or build job group."
+    },
+    {
+      "workflow_id": "junegunn__fzf/.github/workflows/macos.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.build",
+      "ground_truth": "TP",
+      "pattern": "macos_timeout",
+      "rationale": "The macos-latest job installs gems and launches tmux and test_go.rb without specifying timeout-minutes."
+    },
+    {
+      "workflow_id": "junegunn__fzf/.github/workflows/codeql-analysis.yml",
+      "rule_id": "CCG001",
+      "location": "CodeQL",
+      "ground_truth": "TP",
+      "pattern": "go_codeql_pr",
+      "rationale": "The Go CodeQL workflow accepts PRs to master. Its single analyze job and the workflow both omit concurrency."
+    },
+    {
+      "workflow_id": "junegunn__fzf/.github/workflows/codeql-analysis.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.analyze",
+      "ground_truth": "TP",
+      "pattern": "go_codeql_timeout",
+      "rationale": "The Ubuntu job runs CodeQL init, autobuild and analyze. Its strategy sets fail-fast but there is no timeout."
+    },
+    {
+      "workflow_id": "junegunn__fzf/.github/workflows/codeql-analysis.yml",
+      "rule_id": "CCG006",
+      "location": "jobs.analyze.strategy.matrix",
+      "ground_truth": "TN",
+      "pattern": "single_language",
+      "rationale": "The only matrix axis contains just go. This produces one combination even without a PR path filter."
+    },
+    {
+      "workflow_id": "pallets__flask/.github/workflows/publish.yaml",
+      "rule_id": "CCG003",
+      "location": "jobs.build",
+      "ground_truth": "TP",
+      "pattern": "distribution_timeout",
+      "rationale": "The tag build sets SOURCE_DATE_EPOCH, runs uv build and uploads dist/ without a job timeout."
+    },
+    {
+      "workflow_id": "pallets__flask/.github/workflows/publish.yaml",
+      "rule_id": "CCG003",
+      "location": "jobs.create-release",
+      "ground_truth": "TP",
+      "pattern": "draft_release_timeout",
+      "rationale": "After build, the job downloads the artifact by ID and invokes gh release create --draft without timeout-minutes."
+    },
+    {
+      "workflow_id": "pallets__flask/.github/workflows/publish.yaml",
+      "rule_id": "CCG003",
+      "location": "jobs.publish-pypi",
+      "ground_truth": "TP",
+      "pattern": "pypi_timeout",
+      "rationale": "The publish environment protects a job running pypa/gh-action-pypi-publish, but no execution timeout is set."
+    },
+    {
+      "workflow_id": "pallets__flask/.github/workflows/publish.yaml",
+      "rule_id": "CCG004",
+      "location": "jobs.build.step #6",
+      "ground_truth": "TP",
+      "pattern": "distribution_default_retention",
+      "rationale": "The upload-artifact step for dist/ sets if-no-files-found to error and shares its ID with two consumers. It omits retention-days."
+    },
+    {
+      "workflow_id": "pallets__flask/.github/workflows/tests.yaml",
+      "rule_id": "CCG006",
+      "location": "jobs.tests.strategy.matrix",
+      "ground_truth": "TN",
+      "pattern": "matrix_with_pr_ignore",
+      "rationale": "The 11 include entries are gated by pull_request.paths-ignore for docs/** and README.md."
+    },
+    {
+      "workflow_id": "pallets__flask/.github/workflows/tests.yaml",
+      "rule_id": "CCG007",
+      "location": "jobs (tests, typing)",
+      "ground_truth": "TN",
+      "pattern": "uv_cache_explicit",
+      "rationale": "Both the test matrix and typing job enable the setup-uv cache. The typing job also caches .mypy_cache."
+    },
+    {
+      "workflow_id": "expressjs__express/.github/workflows/ci.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.lint",
+      "ground_truth": "TP",
+      "pattern": "npm_lint_timeout",
+      "rationale": "The lint job installs dev dependencies with --ignore-scripts and executes npm run lint without a timeout."
+    },
+    {
+      "workflow_id": "expressjs__express/.github/workflows/ci.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.test",
+      "ground_truth": "TP",
+      "pattern": "npm_matrix_timeout",
+      "rationale": "Each OS and Node combination runs npm run test-ci. No job-level timeout is specified for the matrix."
+    },
+    {
+      "workflow_id": "expressjs__express/.github/workflows/ci.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.coverage",
+      "ground_truth": "TP",
+      "pattern": "lcov_merge_timeout",
+      "rationale": "The coverage job installs lcov, downloads the node coverage artifacts, merges them and invokes Coveralls with no job timeout."
+    },
+    {
+      "workflow_id": "expressjs__express/.github/workflows/ci.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.test.Upload code coverage",
+      "ground_truth": "TN",
+      "pattern": "explicit_one_day",
+      "rationale": "The test job uploads ./coverage/lcov.info with an explicit retention-days value of 1."
+    },
+    {
+      "workflow_id": "expressjs__express/.github/workflows/codeql.yml",
+      "rule_id": "CCG001",
+      "location": "CodeQL",
+      "ground_truth": "TP",
+      "pattern": "codeql_multi_event",
+      "rationale": "The CodeQL PR scan shares the workflow with a Monday schedule and push to master. No workflow or analyze job concurrency group is configured."
+    },
+    {
+      "workflow_id": "expressjs__express/.github/workflows/codeql.yml",
+      "rule_id": "CCG005",
+      "location": "on",
+      "ground_truth": "TN",
+      "pattern": "codeql_master_only",
+      "rationale": "Both trigger sections mention master. Push is limited to changes on master itself, while pull_request filters PR base branches."
+    },
+    {
+      "workflow_id": "expressjs__express/.github/workflows/codeql.yml",
+      "rule_id": "CCG006",
+      "location": "jobs.analyze.strategy.matrix",
+      "ground_truth": "TN",
+      "pattern": "two_languages",
+      "rationale": "JavaScript and Actions are the two entries of the only axis. The CodeQL config excludes test from scanning, but the matrix itself is already below four."
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/build-docs.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.build-docs.step #8",
+      "ground_truth": "TP",
+      "pattern": "language_site_retention",
+      "rationale": "The docs-site upload excludes duplicated translated assets and includes hidden files. It sets no retention-days for the per-language artifact."
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/build-docs.yml",
+      "rule_id": "CCG006",
+      "location": "jobs.build-docs.strategy.matrix",
+      "ground_truth": "TN",
+      "pattern": "gated_dynamic_languages",
+      "rationale": "dorny/paths-filter gates the docs jobs and fromJson(needs.langs.outputs.langs) provides a dynamic matrix. No fixed cardinality can be asserted."
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-binaries.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.sdist.Upload sdist",
+      "ground_truth": "TP",
+      "pattern": "sdist_retention",
+      "rationale": "Upload sdist publishes dist as wheels-sdist. Compression level 0 controls encoding and leaves retention unspecified."
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-binaries.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.macos-x86_64.Upload binary",
+      "ground_truth": "TP",
+      "pattern": "binary_retention",
+      "rationale": "Upload binary collects the Darwin tarball and SHA256 sidecar in artifacts-macos-x86_64 with no retention-days."
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/ci.yaml",
+      "rule_id": "CCG004",
+      "location": "jobs.minimize-ty-fuzz.Upload the fuzz report",
+      "ground_truth": "TP",
+      "pattern": "fuzz_report_retention",
+      "rationale": "The conditional ty-fuzz-report upload sets overwrite and ignores a missing report, but declares no retention period."
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/ci.yaml",
+      "rule_id": "CCG007",
+      "location": "jobs (shellcheck)",
+      "ground_truth": "FP",
+      "pattern": "cargo_suffix_misread_as_go",
+      "rationale": "Only shellcheck uses setup-go and go run. Six other jobs run cargo test or cargo build for Rust. The substring go test or go build inside cargo created a spurious repeated Go setup."
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/ci.yaml",
+      "rule_id": "CCG007",
+      "location": "jobs (minimize-ty-fuzz)",
+      "ground_truth": "UNCERTAIN",
+      "pattern": "conditional_fuzz_setup",
+      "rationale": "This job uses setup-uv and uv run --locked on python/py-fuzzer only after fuzz-ty reports failures. The YAML does not establish effective cache reuse or how often this path runs."
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/publish-ty-playground.yml",
+      "rule_id": "CCG007",
+      "location": "jobs (build, publish)",
+      "ground_truth": "UNCERTAIN",
+      "pattern": "distinct_deploy_dependencies",
+      "rationale": "Both jobs explicitly disable package-manager-cache. Build installs in playground and publish conditionally installs in playground/deploy with release credentials. Shared dependencies and safe reuse are unproven."
     }
   ]
 }

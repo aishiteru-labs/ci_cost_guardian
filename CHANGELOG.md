@@ -2,6 +2,20 @@
 
 All notable changes to CI Cost Guardian are documented in this file.
 
+## [Unreleased]
+
+- Corrigido o caso de CCG002 em workflows de release macOS com ambiente de release e sinais de assinatura.
+- A CLI agora degrada graciosamente quando a consulta de Billing falha.
+- Relatórios de texto exibem a separação entre bruto, desconto, líquido da API e pagamento efetivo não informado.
+- CCG007 distingue instalação offline de wheels de instalação que ainda acessa dependências.
+
+## [Unreleased]
+
+- Added opt-in GitHub usage and repository billing, versioned pricing, separate monetary and legacy minute allowances, auditable reconciliation and offline HTTP fixtures.
+- Preserved offline JSON output. History mode adds cost_analysis with UTC timestamps and decimal strings.
+- CCG002 now recognizes macOS signing and notarization environment keys. CCG007 skips offline pip verification with both --no-index and --no-deps when there is no other detected Python dependency installation.
+- See [usage and limitations](docs/usage.md).
+
 ## [0.2.0] - 2026-12-14
 
 ### Added

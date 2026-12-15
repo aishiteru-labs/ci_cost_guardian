@@ -1,126 +1,152 @@
 # CI Cost Guardian
 
-**CI Cost Guardian — Static CI Waste & Risk Analysis for GitHub Actions.**
+**CI Cost Guardian — read-only CI waste, risk, usage, and billing intelligence.**
 
-CI Cost Guardian is a **100% read-only, offline** Python CLI and static analysis engine that inspects `.github/workflows/*.yml` files *before* execution to surface potentially inefficient configurations, trigger overlaps, and operational risks — with verifiable YAML evidence, explicit assumptions, and zero automatic file modifications.
+CI Cost Guardian is a Python CLI and analysis engine for GitHub Actions, Gitea Actions, and Forgejo Actions. It starts with safe, offline static analysis and can optionally collect GitHub Actions execution history and billing data. It never executes workflows or modifies the repository being analyzed.
 
-> **Important:** CI Cost Guardian performs static YAML analysis only. It does **not** execute workflows, access GitHub APIs, or measure actual billing spend without execution history.
+The default command is fully offline:
 
-## Architecture (v0.2)
-
-```text
-YAML Files (.github/workflows/*.yml)
-  -> Workflow Parser (SafeLoader, merge keys, duplicate key detection, 2 MiB limit)
-  -> Context Engine (immutable WorkflowContext + RepositoryContext, DAG & matrix cardinality)
-  -> Waste Analyzer (CCG001-CCG007)
-  -> Risk Analyzer (change_risk: safe | moderate | high + validation steps)
-  -> Evidence & Recommendation Engine (verbatim YAML snippets, derived facts, assumptions)
-  -> Reporters (Terminal / JSON)
+```bash
+ci-cost-guardian .
 ```
 
-## Rules (v0.2)
+## Capabilities
 
-| Rule | Focus | Category | Default Risk |
-| --- | --- | --- | --- |
-| `CCG001` | Pull request `concurrency` checks & static `group` conflicts | `config_verifiable` / `contextual_heuristic` / `informational` | Context-dependent (`safe` to `high`) |
-| `CCG002` | `macos-*` / `windows-*` runners without OS-specific hints | `contextual_heuristic` | `moderate` |
-| `CCG003` | Executable jobs missing `timeout-minutes` (skips reusable & `ubuntu-slim`) | `preventive` | `safe` |
-| `CCG004` | `actions/upload-artifact` without `retention-days` | `informational` | `safe` |
-| `CCG005` | Probable overlap between `push` and `pull_request` triggers | `contextual_heuristic` | `moderate` (`high` on deploy) |
-| `CCG006` | Static PR matrix (`>= 4` combinations) without `paths`/`paths-ignore` | `contextual_heuristic` | `moderate` (Required Status Check alert) |
-| `CCG007` | Repeated dependency setup across jobs without caching | `contextual_heuristic` | `safe` |
+### Static multi-forge analysis
+
+When run from a repository root, the analyzer discovers YAML workflows directly under:
+
+- `.github/workflows`
+- `.gitea/workflows`
+- `.forgejo/workflows`
+
+Each forge is analyzed in its own repository context. Local reusable workflow references and trigger-overlap checks stay within that forge. Passing a file or workflow directory limits the scan to that target.
+
+```bash
+ci-cost-guardian . --format text
+ci-cost-guardian .gitea/workflows --format json
+ci-cost-guardian .forgejo/workflows --format sarif > ci-cost-guardian.sarif
+```
+
+The parser is read-only and uses SafeLoader, merge-key support, duplicate-key detection, node spans, and a 2 MiB per-file limit.
+
+### Static rules
+
+| Rule | Focus |
+| --- | --- |
+| CCG001 | Pull request concurrency and unsafe group scope |
+| CCG002 | macOS or Windows runners without evidence of OS-specific work |
+| CCG003 | Executable jobs without `timeout-minutes` |
+| CCG004 | Uploaded artifacts without explicit retention |
+| CCG005 | Probable overlap between `push` and `pull_request` |
+| CCG006 | Large static pull request matrices without path filtering |
+| CCG007 | Repeated dependency setup across jobs without usable caching |
+
+Findings include severity, confidence, change risk, validation steps, literal YAML evidence, derived facts, and explicit assumptions.
+
+### Report formats
+
+The CLI supports three formats:
+
+```bash
+ci-cost-guardian . --format text
+ci-cost-guardian . --format json
+ci-cost-guardian . --format sarif
+```
+
+`text` is intended for terminal review. `json` preserves the v0.2 report schema. `sarif` emits SARIF 2.1.0 with native rules, result levels, file locations, line numbers when available, explanations, suggestions, and parse-error notifications.
+
+High findings map to SARIF `error`, medium findings to `warning`, and low or informational findings to `note`. SARIF paths are repository-relative when the target is a repository or workflow directory.
+
+To upload a generated file to GitHub Code Scanning, use the official upload action in a workflow with the required security permissions:
+
+```yaml
+- name: Analyze CI workflows
+  run: ci-cost-guardian . --format sarif > ci-cost-guardian.sarif
+
+- name: Upload SARIF
+  uses: github/codeql-action/upload-sarif@v4
+  with:
+    sarif_file: ci-cost-guardian.sarif
+    category: ci-cost-guardian
+```
+
+### Opt-in usage and billing analysis
+
+Usage collection is opt-in and requires `GITHUB_TOKEN`. It uses the GitHub REST API through the Python standard library. The token is read from the environment or supplied in memory by the provider. It is never written to disk.
+
+```bash
+ci-cost-guardian . \
+  --with-usage \
+  --repo OWNER/REPO \
+  --since 2026-01-01 \
+  --until 2026-02-01 \
+  --billing-scope organization \
+  --format json
+```
+
+The end of the time window is exclusive. Billing requests require complete UTC days. Available options include `--repo`, `--since`, `--until`, `--billing-scope`, `--billing-account`, `--max-pages`, `--public`, `--allowance-usd`, `--allowance-minutes`, and `--credits`.
+
+The financial model keeps three concepts strictly separate:
+
+- `ObservedUsage` describes measured runs, attempts, jobs, parallelism, cancellations, runner classes, wall-clock time, job time, and per-job rounded minutes.
+- `EstimatedCost` is a transparent projection based on a versioned Decimal pricing catalog, runner rates, historical tariffs, allowances, and credits.
+- `BilledCost` contains values returned by the GitHub Billing Usage API. It is never reconstructed from duration or copied from `net_amount`. `effective_paid_amount` remains unknown unless the provider explicitly reports it.
+
+The optional report includes `cost_analysis` with evidence and reconciliation reasons. An unavailable or partial provider response is reported explicitly and does not erase static findings.
 
 ## Installation
 
-### Linux / macOS
+Python 3.11 or newer is required.
+
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -e .
+python3 -m pip install -e .
 ```
 
-### Windows (PowerShell)
-```powershell
-python -m venv .venv
-.venv\Scripts\Activate.ps1
-pip install -e .
-```
-
-## Usage
+For development:
 
 ```bash
-# Analyze current repository (.github/workflows/)
-ci-cost-guardian .
-
-# JSON output for automation or audit
-ci-cost-guardian . --format json
-
-# Fail CI with exit code 1 if medium or high findings exist
-ci-cost-guardian . --fail-on medium
+python3 -m pip install -e ".[dev]"
 ```
 
-## GitHub Action
+## Exit codes
 
-Use the composite action to analyze workflows in another repository:
+- `0` means analysis completed without crossing `--fail-on`.
+- `1` means at least one finding met the `--fail-on` severity.
+- `2` means the target or CLI arguments were invalid.
 
-```yaml
-steps:
-  - uses: actions/checkout@v4
-  - uses: aishiteru-labs/ci_cost_guardian@v0.2.0
-    with:
-      target: .
-      format: terminal
-      fail-on: high
-```
+## Offline benchmark
 
-Inputs:
-
-- `target` (default: `.`): a workflow file, workflow directory, or repository root to analyze.
-- `format` (default: `terminal`): `terminal` or `json`.
-- `fail-on` (default: `high`): fail the step when a finding meets or exceeds this severity (`none`, `info`, `low`, `medium`, or `high`).
-
-### Exit Codes
-- `0`: Analysis completed without breaching `--fail-on` threshold.
-- `1`: Findings met or exceeded `--fail-on` severity threshold.
-- `2`: Target path does not exist or CLI argument error.
-
-## Example Output (Terminal & JSON)
-
-```text
-1. [MEDIUM | confidence: medium | change risk: moderate] CCG006 — Static PR matrix with 18 combinations and no paths filter
-   Location: benchmarks/workflows/expressjs__express/.github/workflows/ci.yml:30 (jobs.test.strategy.matrix)
-   Category: contextual_heuristic
-   Evidence: Job 'test' defines a static matrix with 18 combinations on pull_request without a paths filter.
-   Risk: ATTENTION to Required Status Checks: if this workflow is required by branch protection...
-```
-
-JSON output preserves all v0.1 top-level keys (`target`, `workflows_scanned`, `summary`, `findings`, `errors`, `disclaimer`) and adds `change_risk`, `risk_notes`, `expected_impact`, `validation_steps`, and `evidence_bundle` (`locations`, `derived_facts`, `assumptions`) to each finding.
-
-## Offline Benchmark
-
-A reproducible, SHA-pinned local corpus and manual label set live under `benchmarks/`:
+The benchmark uses the pinned local corpus under `benchmarks/`. It scans 69 workflows and maintains 44 manually reviewed labels. Labels were assigned after reading the corresponding YAML. They include true positives, false positives, true negatives, and uncertain cases. Unlabeled findings are never counted automatically.
 
 ```bash
 python3 benchmarks/run_benchmark.py
 ```
 
-The benchmark runs **100% offline** against local workflows and never downloads or auto-labels unlabeled findings as true positives.
+The benchmark does not use the network.
 
-## Known Limitations
+## Known limitations
 
-- Static YAML cannot measure job duration, run frequency, or real billing cost.
-- Dynamic matrices (`${{ fromJson(...) }}`) are intentionally skipped by `CCG006` rather than guessed.
-- External reusable workflows (`org/repo/.github/workflows/...@ref`) and external shell scripts (`./scripts/setup.sh`) are not fetched or inspected offline.
-- Branch Protection / Required Status Check rules live in GitHub settings outside YAML; `CCG005` and `CCG006` flag this explicitly in `risk_notes` and `assumptions`.
+- Static YAML cannot measure historical duration, run frequency, or real spend.
+- Dynamic matrices are skipped when their cardinality cannot be established statically.
+- External reusable workflows and external scripts are not fetched in offline mode.
+- GitHub branch protection and required status checks are outside workflow YAML. CCG005 and CCG006 report the associated assumptions.
+- Billing availability depends on the account, permissions, enhanced billing platform, and the requested scope.
+- The GitHub timing endpoint may be unavailable. Job intervals remain the primary observed-usage source.
 
-## Development & Tests
+## Development and tests
 
 ```bash
-pip install -e ".[dev]"
-python3 -m pytest -v
 python3 -m ruff check .
+python3 -m pytest -v
+python3 benchmarks/run_benchmark.py
 ```
+
+All HTTP scenarios in the test suite use offline fixtures and mocks.
 
 ## License
 
-Apache-2.0 — see [LICENSE](LICENSE).
+Apache-2.0. See [LICENSE](LICENSE).
+

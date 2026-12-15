@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from itertools import product
 from pathlib import Path
@@ -19,6 +20,7 @@ from ci_cost_guardian.models import (
     WorkflowContext,
 )
 
+WORKFLOW_ROOTS = (".github", ".gitea", ".forgejo")
 DEPLOY_NAME_TOKENS = ("deploy", "release", "publish", "production", "staging")
 DEPLOY_ACTION_PREFIXES = (
     "aws-actions/",
@@ -334,8 +336,9 @@ def _detect_ecosystems_cache_and_path_filter(
             cmd in run_lower for cmd in ("cargo build", "cargo test", "cargo check")
         ):
             _add_eco("rust")
-        if uses_lower.startswith("actions/setup-go") or any(
-            cmd in run_lower for cmd in ("go test", "go build", "go mod download")
+        # "cargo test" and "cargo build" are Rust commands, not Go setup.
+        if uses_lower.startswith("actions/setup-go") or re.search(
+            r"\bgo[ \t]+(?:test|build|mod[ \t]+download)\b", run_lower
         ):
             _add_eco("go")
         if uses_lower.startswith("ruby/setup-ruby") or "bundle install" in run_lower:
@@ -419,12 +422,11 @@ def build_repository_context(
 
     by_local_ref: dict[str, WorkflowContext] = {}
     for path_key, ctx in by_path.items():
-        marker = ".github/workflows/"
-        if marker in path_key:
-            suffix = "./" + path_key[path_key.index(marker) :]
-            by_local_ref[suffix] = ctx
-        else:
-            by_local_ref[f"./.github/workflows/{Path(path_key).name}"] = ctx
+        path = Path(path_key)
+        forge = path.parent.parent.name if path.parent.name == "workflows" else ""
+        if forge not in WORKFLOW_ROOTS:
+            forge = ".github"
+        by_local_ref[f"./{forge}/workflows/{path.name}"] = ctx
 
     reusable_targets: dict[str, list[str]] = {}
     unresolved: list[tuple[str, str]] = []

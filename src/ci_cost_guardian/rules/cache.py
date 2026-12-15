@@ -4,7 +4,25 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-from ci_cost_guardian.models import Finding, JobContext, RepositoryContext, WorkflowContext
+from ci_cost_guardian.models import Finding, Job, JobContext, RepositoryContext, WorkflowContext
+
+
+def _only_offline_wheels(job: Job) -> bool:
+    """Verificação de wheels baixados sem resolução de dependências."""
+    found = False
+    for step in job.steps:
+        script = (step.run or "").lower()
+        if any(cmd in script for cmd in ("poetry install", "uv sync", "pipenv install")):
+            return False
+        for line in script.splitlines():
+            if "pip install" not in line:
+                continue
+            if line.count("pip install") != 1 or not {"--no-index", "--no-deps"} <= set(
+                line.split()
+            ):
+                return False
+            found = True
+    return found
 
 
 class CacheIntelligenceRule:
@@ -27,6 +45,8 @@ class CacheIntelligenceRule:
             if job_ctx.job.is_reusable_call:
                 continue
             for eco in job_ctx.ecosystems:
+                if eco == "python" and _only_offline_wheels(job_ctx.job):
+                    continue
                 jobs_by_eco[eco].append(job_ctx)
 
         for eco, job_list in jobs_by_eco.items():
@@ -41,9 +61,7 @@ class CacheIntelligenceRule:
             uncached_ids = [j.job.id for j in uncached_jobs]
             first_line = uncached_jobs[0].job.line_number
 
-            cached_note = (
-                f" (já com cache em: {', '.join(cached_ids)})" if cached_ids else ""
-            )
+            cached_note = f" (já com cache em: {', '.join(cached_ids)})" if cached_ids else ""
             findings.append(
                 Finding(
                     rule_id=self.rule_id,
@@ -57,9 +75,7 @@ class CacheIntelligenceRule:
                         f"{len(uncached_ids)} de {len(job_list)} job(s) com setup '{eco}' "
                         f"estão sem cache: {', '.join(uncached_ids)}{cached_note}."
                     ),
-                    title=(
-                        f"Setup repetido de '{eco}' sem cache em {len(uncached_ids)} job(s)"
-                    ),
+                    title=(f"Setup repetido de '{eco}' sem cache em {len(uncached_ids)} job(s)"),
                     explanation=(
                         "Vários jobs independentes instalam dependências do mesmo ecossistema, "
                         "mas os jobs apontados não possuem `actions/cache` nem cache nativo na "

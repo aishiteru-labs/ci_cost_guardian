@@ -7,7 +7,7 @@ from pathlib import Path
 
 from ci_cost_guardian.analyzers.risk import RiskAnalyzer
 from ci_cost_guardian.analyzers.waste import WasteAnalyzer
-from ci_cost_guardian.context import build_repository_context
+from ci_cost_guardian.context import WORKFLOW_ROOTS, build_repository_context
 from ci_cost_guardian.evidence import EvidenceEngine
 from ci_cost_guardian.models import AnalysisError, AnalysisReport, Finding, Workflow
 from ci_cost_guardian.parser import WorkflowParseError, parse_workflow_file
@@ -26,14 +26,20 @@ def discover_workflow_files(target: str | Path) -> list[Path]:
     if path.is_file():
         return [path]
 
-    workflows_dir = path / ".github" / "workflows"
-    search_root = workflows_dir if workflows_dir.is_dir() else path
-
-    files = [
-        p
-        for p in sorted(search_root.iterdir())
-        if p.is_file() and p.suffix.lower() in WORKFLOW_EXTENSIONS
-    ]
+    roots = [path / forge / "workflows" for forge in WORKFLOW_ROOTS]
+    directories = [root for root in roots if root.is_dir()] or [path]
+    files: list[Path] = []
+    seen: set[Path] = set()
+    for directory in directories:
+        for candidate in sorted(directory.iterdir()):
+            if candidate.is_file() and candidate.suffix.lower() in WORKFLOW_EXTENSIONS:
+                if len(directories) == 1:
+                    files.append(candidate)
+                    continue
+                resolved = candidate.resolve()
+                if resolved not in seen:
+                    seen.add(resolved)
+                    files.append(candidate)
     return files
 
 
@@ -53,16 +59,20 @@ def analyze_path(
 
     files = discover_workflow_files(target)
 
-    workflows: list[Workflow] = []
+    # Each forge has its own event stream and local reusable workflows.
+    groups: dict[Path, list[Workflow]] = {}
+    group_errors: dict[Path, list[AnalysisError]] = {}
     errors: list[AnalysisError] = []
 
     for wf_path in files:
+        workflows = groups.setdefault(wf_path.parent, [])
         try:
             workflows.append(parse_workflow_file(wf_path))
         except WorkflowParseError as exc:
-            errors.append(AnalysisError(file_path=str(wf_path), message=str(exc)))
+            error = AnalysisError(file_path=str(wf_path), message=str(exc))
+            errors.append(error)
+            group_errors.setdefault(wf_path.parent, []).append(error)
 
-    repo_ctx = build_repository_context(str(target), workflows, errors=errors)
     waste_analyzer = WasteAnalyzer(
         local_rules=active_local,
         contextual_rules=active_contextual,
@@ -71,16 +81,20 @@ def analyze_path(
     evidence_engine = EvidenceEngine()
 
     findings: list[Finding] = []
-    for wf_ctx in repo_ctx.workflows:
-        raw_findings = waste_analyzer.analyze_workflow(wf_ctx, repo_ctx)
-        for finding in raw_findings:
-            assessed = risk_analyzer.assess(finding, wf_ctx, repo_ctx)
-            enriched = evidence_engine.enrich(assessed, wf_ctx, repo_ctx)
-            findings.append(enriched)
+    for directory, workflows in groups.items():
+        repo_ctx = build_repository_context(
+            str(target), workflows, errors=group_errors.get(directory, ())
+        )
+        for wf_ctx in repo_ctx.workflows:
+            raw_findings = waste_analyzer.analyze_workflow(wf_ctx, repo_ctx)
+            for finding in raw_findings:
+                assessed = risk_analyzer.assess(finding, wf_ctx, repo_ctx)
+                enriched = evidence_engine.enrich(assessed, wf_ctx, repo_ctx)
+                findings.append(enriched)
 
     return AnalysisReport(
         target=str(target),
-        workflows_scanned=len(workflows),
+        workflows_scanned=sum(map(len, groups.values())),
         findings=findings,
         errors=errors,
     )

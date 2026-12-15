@@ -86,6 +86,26 @@ jobs:
     assert findings[0].confidence == "low"
 
 
+def test_ccg001_suggestion_usa_expressao_github_com_chaves_corretas() -> None:
+    wf = parse_workflow_text(
+        """
+on: pull_request
+jobs:
+  test:
+    runs-on: ubuntu-latest
+""",
+        "suggestion.yml",
+    )
+
+    finding = ConcurrencyRule().evaluate(wf)[0]
+
+    assert "${{{{" not in finding.suggestion
+    assert (
+        "${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}"
+        in finding.suggestion
+    )
+
+
 def test_ccg001_nao_gera_falso_positivo_em_push_main_ou_job_concurrency() -> None:
     wf_main = parse_workflow_text(
         """

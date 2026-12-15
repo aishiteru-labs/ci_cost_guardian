@@ -57,7 +57,19 @@ def _extract_runner_labels(runs_on: Any) -> list[str]:
 
 def _job_has_os_specific_signals(job: Job) -> bool:
     chunks = [job.id, job.name or ""]
+    job_env = job.raw.get("env") if isinstance(job.raw, dict) else None
+    if isinstance(job_env, dict) and any(
+        str(key).upper().startswith(("MACOS_SIGN_", "MACOS_NOTARY_")) for key in job_env
+    ):
+        return True
     for step in job.steps:
+        env = step.raw.get("env")
+        if (
+            isinstance(env, dict)
+            and any(str(key).upper().startswith(("MACOS_SIGN_", "MACOS_NOTARY_")) for key in env)
+            and "macos" in str(job.runs_on).lower()
+        ):
+            return True
         chunks.append(step.name or "")
         chunks.append(step.uses or "")
         chunks.append(step.run or "")
@@ -106,6 +118,8 @@ class OversizedRunnerRule:
 
             label_str = ", ".join(expensive_labels)
             if tag_focused:
+                if job.environment is not None or "release" in job.id.lower():
+                    continue
                 findings.append(
                     Finding(
                         rule_id=self.rule_id,
