@@ -6,13 +6,48 @@ inputs:
     required: false
     default: "."
   format:
-    description: Report format (terminal or json).
+    description: Output format (terminal, json, or sarif). terminal is rendered as text; sarif also creates ci-cost-guardian.sarif.
     required: false
     default: terminal
   fail-on:
     description: Minimum finding severity that fails the step.
     required: false
     default: high
+  with-usage:
+    description: Opt in to retrieving GitHub Actions run history and usage over HTTPS.
+    required: false
+    default: "false"
+  repo:
+    description: GitHub repository in OWNER/REPO format (required when with-usage is true).
+    required: false
+  since:
+    description: Inclusive start date/time for usage history (required when with-usage is true).
+    required: false
+  until:
+    description: Exclusive end date/time for usage history (required when with-usage is true).
+    required: false
+  billing-scope:
+    description: Optional billing scope to query (organization, user, or enterprise).
+    required: false
+  billing-account:
+    description: Billing account identifier; required for enterprise billing.
+    required: false
+  max-pages:
+    description: Maximum pages to fetch per list request (1-100; default 10).
+    required: false
+  public:
+    description: Treat the target repository as public when estimating usage costs.
+    required: false
+    default: "false"
+  allowance-usd:
+    description: Available compute allowance in USD for the selected period.
+    required: false
+  allowance-minutes:
+    description: Simulated legacy allowance in weighted minutes (mutually exclusive with allowance-usd).
+    required: false
+  credits:
+    description: Available GitHub credits in USD for the selected period.
+    required: false
 
 runs:
   using: composite
@@ -29,14 +64,59 @@ runs:
         INPUT_TARGET: ${{ inputs.target }}
         INPUT_FORMAT: ${{ inputs.format }}
         INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_WITH_USAGE: ${{ inputs.with-usage }}
+        INPUT_REPO: ${{ inputs.repo }}
+        INPUT_SINCE: ${{ inputs.since }}
+        INPUT_UNTIL: ${{ inputs.until }}
+        INPUT_BILLING_SCOPE: ${{ inputs.billing-scope }}
+        INPUT_BILLING_ACCOUNT: ${{ inputs.billing-account }}
+        INPUT_MAX_PAGES: ${{ inputs.max-pages }}
+        INPUT_PUBLIC: ${{ inputs.public }}
+        INPUT_ALLOWANCE_USD: ${{ inputs.allowance-usd }}
+        INPUT_ALLOWANCE_MINUTES: ${{ inputs.allowance-minutes }}
+        INPUT_CREDITS: ${{ inputs.credits }}
+        GITHUB_TOKEN: ${{ inputs.with-usage == 'true' && github.token || '' }}
       run: |
         set -euo pipefail
         case "$INPUT_FORMAT" in
           terminal) cli_format=text ;;
-          json) cli_format=json ;;
+          json|sarif) cli_format="$INPUT_FORMAT" ;;
           *)
-            echo "Unsupported format: $INPUT_FORMAT (expected terminal or json)." >&2
+            echo "Unsupported format: $INPUT_FORMAT (expected terminal, json, or sarif)." >&2
             exit 2
             ;;
         esac
-        ci-cost-guardian "$INPUT_TARGET" --format "$cli_format" --fail-on "$INPUT_FAIL_ON"
+
+        args=("$INPUT_TARGET" --format "$cli_format" --fail-on "$INPUT_FAIL_ON")
+        case "$INPUT_WITH_USAGE" in
+          true) args+=(--with-usage) ;;
+          false) ;;
+          *)
+            echo "Invalid with-usage value: expected true or false." >&2
+            exit 2
+            ;;
+        esac
+
+        [[ -z "$INPUT_REPO" ]] || args+=(--repo "$INPUT_REPO")
+        [[ -z "$INPUT_SINCE" ]] || args+=(--since "$INPUT_SINCE")
+        [[ -z "$INPUT_UNTIL" ]] || args+=(--until "$INPUT_UNTIL")
+        [[ -z "$INPUT_BILLING_SCOPE" ]] || args+=(--billing-scope "$INPUT_BILLING_SCOPE")
+        [[ -z "$INPUT_BILLING_ACCOUNT" ]] || args+=(--billing-account "$INPUT_BILLING_ACCOUNT")
+        [[ -z "$INPUT_MAX_PAGES" ]] || args+=(--max-pages "$INPUT_MAX_PAGES")
+        [[ -z "$INPUT_ALLOWANCE_USD" ]] || args+=(--allowance-usd "$INPUT_ALLOWANCE_USD")
+        [[ -z "$INPUT_ALLOWANCE_MINUTES" ]] || args+=(--allowance-minutes "$INPUT_ALLOWANCE_MINUTES")
+        [[ -z "$INPUT_CREDITS" ]] || args+=(--credits "$INPUT_CREDITS")
+        case "$INPUT_PUBLIC" in
+          true) args+=(--public) ;;
+          false) ;;
+          *)
+            echo "Invalid public value: expected true or false." >&2
+            exit 2
+            ;;
+        esac
+
+        if [[ "$cli_format" == sarif ]]; then
+          ci-cost-guardian "${args[@]}" | tee ci-cost-guardian.sarif
+        else
+          ci-cost-guardian "${args[@]}"
+        fi

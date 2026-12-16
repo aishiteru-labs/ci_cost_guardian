@@ -71,6 +71,48 @@ To upload a generated file to GitHub Code Scanning, use the official upload acti
     category: ci-cost-guardian
 ```
 
+### GitHub Action
+
+The composite Action accepts the same optional history and billing settings as the CLI. Replace `./` below with a pinned release reference when using the published Action.
+
+Offline analysis does not request or use a token:
+
+```yaml
+- name: Analyze workflows offline
+  uses: ./
+  with:
+    target: .
+    format: terminal
+    fail-on: high
+```
+
+For static SARIF output, the Action writes `ci-cost-guardian.sarif` in the workspace and also emits it to the step log. It does not upload the file:
+
+```yaml
+- name: Analyze workflows as SARIF
+  uses: ./
+  with:
+    target: .
+    format: sarif
+```
+
+Usage collection is opt-in. When enabled, the Action exposes `${{ github.token }}` to the CLI only through the `GITHUB_TOKEN` environment variable; it is not passed as an argument, written to a file, or printed in logs. Grant only the permissions needed by the selected endpoints:
+
+```yaml
+- name: Analyze usage history
+  uses: ./
+  with:
+    target: .
+    with-usage: true
+    repo: OWNER/REPO
+    since: "2026-01-01"
+    until: "2026-02-01"
+    billing-scope: organization
+    format: json
+```
+
+`ObservedUsage` is measured Actions execution history. `EstimatedCost` is a separate projection calculated from observed runner usage and the local pricing catalog. `BilledCost` contains amounts reported by GitHub's billing API; it is not reconstructed from duration or estimated cost. Billing data is requested only when `billing-scope` is set.
+
 ### Opt-in usage and billing analysis
 
 Usage collection is opt-in and requires `GITHUB_TOKEN`. It uses the GitHub REST API through the Python standard library. The token is read from the environment or supplied in memory by the provider. It is never written to disk.
