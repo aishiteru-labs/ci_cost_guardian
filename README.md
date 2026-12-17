@@ -1,8 +1,25 @@
-# CI Cost Guardian
+<div align="center">
 
-[![CI](https://github.com/aishiteru-labs/ci_cost_guardian/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/aishiteru-labs/ci_cost_guardian/actions/workflows/ci.yml)
-[![License Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
-[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](pyproject.toml)
+<img src="docs/ci-cost-guardian-header.svg" alt="ci-cost-guardian" width="460" />
+
+<h3>Offline static analysis for CI workflows</h3>
+
+<p>Find duplicate runs, oversized matrices, and missing safeguards. Zero SaaS.</p>
+
+<p>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat" alt="License Apache-2.0" /></a>
+  <a href="https://github.com/aishiteru-labs/ci_cost_guardian/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/aishiteru-labs/ci_cost_guardian/ci.yml?branch=main&amp;label=ci&amp;style=flat" alt="CI" /></a>
+  <img src="https://img.shields.io/badge/python-3.11%2B-3776ab?style=flat" alt="Python 3.11+" />
+  <img src="https://img.shields.io/badge/actions-github%20%C2%B7%20gitea%20%C2%B7%20forgejo-e0af68?style=flat" alt="Actions support" />
+</p>
+
+<br />
+
+<img src="docs/ci-cost-guardian-demo.gif" alt="CI Cost Guardian scanning expressjs/express workflow" width="760" />
+
+<p><sub>Running locally on the pinned <code>expressjs/express</code> CI workflow — offline, read-only, ~5 ms YAML parse.</sub></p>
+
+</div>
 
 CI Cost Guardian helps open-source maintainers spot duplicate runs, oversized test matrices, and missing safeguards in GitHub, Gitea, and Forgejo Actions. You can inspect workflows locally without a paid SaaS subscription, an API token, or an upload.
 

@@ -122,7 +122,8 @@ runs:
         esac
 
         # The runner supplies dependencies. Never download packages during analysis.
-        if ! python3 -P -B -c 'import sys, yaml; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; then
+        if ! python3 -I -B -c 'import sys, yaml; sys.exit(sys.version_info < (3, 11))' 2>/dev/null &&
+           ! python3 -P -B -c 'import sys, yaml; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; then
           echo "Prepare the runner with Python 3.11+ and PyYAML >= 6.0.1 before this step." >&2
           exit 2
         fi
