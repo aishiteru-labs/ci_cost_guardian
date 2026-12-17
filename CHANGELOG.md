@@ -2,19 +2,28 @@
 
 All notable changes to CI Cost Guardian are documented in this file.
 
-## [Unreleased]
+## [0.3.0] - 2026-12-17
 
-- Corrigido o caso de CCG002 em workflows de release macOS com ambiente de release e sinais de assinatura.
-- A CLI agora degrada graciosamente quando a consulta de Billing falha.
-- Relatórios de texto exibem a separação entre bruto, desconto, líquido da API e pagamento efetivo não informado.
-- CCG007 distingue instalação offline de wheels de instalação que ainda acessa dependências.
+### Added
 
-## [Unreleased]
+- Add `--version`, a headerless `--plain` TSV mode and `-v` / `--verbose` for the full text report. The default terminal view highlights the first finding by severity and lists the others compactly. Redirected text uses one line per finding.
+- Discover workflows in `.github/workflows`, `.gitea/workflows`, and `.forgejo/workflows`. Each forge has its own context for local workflow references and trigger analysis.
+- Export static findings as SARIF 2.1.0 with `--format sarif`. The composite Action writes the report to the workspace and exposes `sarif-file` without uploading it.
+- Test the local Action and the offline benchmark in CI. Build a source distribution and wheel for matching version tags without publishing to PyPI.
+- Retrieve GitHub Actions history with `--with-usage` and request billing data separately with `--billing-scope`. Reports distinguish measured `ObservedUsage`, projected `EstimatedCost`, and API-reported `BilledCost`. A net amount alone does not establish payment.
+- Add versioned runner prices, allowances, credits, and reconciliation details to the [usage report](docs/usage.md). Static analysis remains offline by default and preserves the v0.2 JSON schema.
 
-- Added opt-in GitHub usage and repository billing, versioned pricing, separate monetary and legacy minute allowances, auditable reconciliation and offline HTTP fixtures.
-- Preserved offline JSON output. History mode adds cost_analysis with UTC timestamps and decimal strings.
-- CCG002 now recognizes macOS signing and notarization environment keys. CCG007 skips offline pip verification with both --no-index and --no-deps when there is no other detected Python dependency installation.
-- See [usage and limitations](docs/usage.md).
+### Changed
+
+- The terminal report lists higher-severity findings first and shows numbered YAML excerpts. Use `--no-color` or `NO_COLOR` to disable automatic terminal colors. JSON and SARIF keep their original order and schema.
+- The Action runs the tagged source offline. Prepare the runner with Python 3.11+ and PyYAML 6.0.1+ before invoking it.
+- Expanded the offline benchmark from 9 to 44 manually labeled cases across the existing corpus of 66 public workflows and 3 curated anti-patterns.
+
+### Fixed
+
+- CCG002 recognizes macOS signing and notarization evidence in tag-triggered releases.
+- CCG007 no longer mistakes Rust commands such as `cargo test` for Go commands. It skips offline wheel checks using both `--no-index` and `--no-deps` while still checking other dependency installs in the same job.
+- The CLI preserves static findings and available usage data when the billing provider fails. It reports unavailable billing data explicitly.
 
 ## [0.2.0] - 2026-12-14
 

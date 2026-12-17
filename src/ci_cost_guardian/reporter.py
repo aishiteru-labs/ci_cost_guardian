@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 import json
+import os
+import shutil
+import sys
+import textwrap
 from collections import Counter
 from collections.abc import Mapping
 from dataclasses import fields, is_dataclass
@@ -12,9 +16,10 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
+from ci_cost_guardian import __version__
 from ci_cost_guardian.context import WORKFLOW_ROOTS
 from ci_cost_guardian.cost_models import CostReconciliation
-from ci_cost_guardian.models import AnalysisReport
+from ci_cost_guardian.models import AnalysisReport, Finding
 from ci_cost_guardian.rules import get_default_contextual_rules, get_default_rules
 
 _SARIF_LEVEL = {"high": "error", "medium": "warning", "low": "note", "info": "note"}
@@ -146,115 +151,328 @@ def format_json_report(report: AnalysisReport) -> str:
     return json.dumps(payload, indent=2, ensure_ascii=False)
 
 
-def format_text_report(report: AnalysisReport) -> str:
-    """Formata o AnalysisReport para leitura humana no terminal."""
-    lines: list[str] = []
-    lines.append(f"CI Cost Guardian — Target: {report.target}")
-    lines.append(f"Workflows analisados: {report.workflows_scanned}")
-    lines.append("")
+_SEVERITIES = ("high", "medium", "low", "info")
+_PALETTE = {
+    "gold": 222,
+    "high": 210,
+    "medium": 222,
+    "low": 117,
+    "info": 146,
+    "safe": 114,
+    "moderate": 222,
+    "path": 152,
+    "muted": 247,
+}
+# Never interpret control sequences embedded in untrusted paths, YAML or provider messages.
+_CONTROLS = {i: f"\\x{i:02x}" for i in (*range(32), *range(127, 160)) if i != 9}
 
-    if report.errors:
-        lines.append(f"Erros de leitura/parsing ({len(report.errors)}):")
-        for err in report.errors:
-            lines.append(f"  [ERROR] {err.file_path}: {err.message}")
-        lines.append("")
 
-    if not report.findings:
-        lines.append("Nenhum alerta encontrado pelas regras ativas.")
-        return "\n".join(lines)
+class _Terminal:
+    def __init__(self, no_color: bool):
+        self.tty = sys.stdout.isatty() and not any(
+            os.getenv(key)
+            for key in ("CI", "GITHUB_ACTIONS", "GITLAB_CI", "GITEA_ACTIONS", "FORGEJO_ACTIONS")
+        )
+        self.color = (
+            self.tty
+            and not no_color
+            and "NO_COLOR" not in os.environ
+            and os.getenv("TERM") != "dumb"
+        )
+        self.width = (
+            max(48, min(104, shutil.get_terminal_size((96, 24)).columns)) if self.tty else 104
+        )
 
-    severity_counts = Counter(f.severity for f in report.findings)
-    summary_parts = [
-        f"{sev}={severity_counts[sev]}"
-        for sev in ("high", "medium", "low", "info")
-        if severity_counts[sev]
+    def paint(self, value: str, tone: str = "") -> str:
+        value = value.translate(_CONTROLS)
+        if self.color and tone and value:
+            return f"\033[38;5;{_PALETTE[tone]}m{value}\033[0m"
+        return value
+
+    def row(
+        self, label: str, value: str, *, cost: bool = False, marker: str = "", tone: str = ""
+    ) -> list[str]:
+        """Wrap prose before styling, leaving indented code and its whitespace intact."""
+        prefix, column = ("  ", 23) if cost else ("│  ", 11)
+        width = self.width - len(prefix) - column - len(marker)
+        rows = []
+        for line in value.split("\n"):
+            parts = (
+                [line]
+                if line.startswith(" ")
+                else textwrap.wrap(line, width, break_long_words=False, break_on_hyphens=False)
+            )
+            for part in parts or [""]:
+                key = "" if rows else label
+                bullet = " " * len(marker) if rows else marker
+                rows.append(
+                    self.paint(prefix + key.ljust(column) + bullet, "muted")
+                    + self.paint(part, tone)
+                )
+        return rows
+
+
+def _location(finding: Finding) -> str:
+    if finding.line_number:
+        return f"{finding.file_path}:{finding.line_number}"
+    return finding.file_path
+
+
+def _summary(finding: Finding) -> str:
+    # A missing timeout can repeat across many jobs. Keep the job name visible.
+    return finding.evidence if finding.rule_id == "CCG003" else finding.title
+
+
+def _ordered(report: AnalysisReport) -> list[Finding]:
+    return sorted(report.findings, key=lambda f: _SEVERITIES.index(f.severity))
+
+
+def format_plain_report(report: AnalysisReport) -> str:
+    """One record per finding. Keep tabs and newlines in input out of the TSV structure."""
+    records = []
+    for finding in _ordered(report):
+        fields = (
+            finding.file_path,
+            str(finding.line_number or ""),
+            finding.rule_id,
+            finding.severity,
+            finding.change_risk,
+            _summary(finding),
+        )
+        records.append("\t".join(s.translate(_CONTROLS).replace("\t", r"\t") for s in fields))
+    return "\n".join(records)
+
+
+def _finding_lines(term: _Terminal, finding: Finding, *, verbose: bool) -> list[str]:
+    paint = term.paint
+    bar = paint("│  ", "muted")
+    lines = [
+        paint("╭─ ", "muted")
+        + paint(finding.rule_id, "gold")
+        + "  ·  "
+        + paint(finding.severity.upper(), finding.severity)
+        + "  ·  risco "
+        + paint(finding.change_risk, finding.change_risk)
+        + paint(f"  ·  confiança {finding.confidence}", "muted"),
+        bar + paint(finding.title),
+        bar + paint(_location(finding), "path"),
     ]
-    lines.append(f"Achados ({len(report.findings)}): " + ", ".join(summary_parts))
-    lines.append("")
+    if verbose:
+        lines.append(bar + paint(f"{finding.location}  ·  {finding.category}", "muted"))
+        lines.extend(term.row("Evidência", finding.evidence))
+    bundle = finding.evidence_bundle
+    if bundle:
+        for loc in bundle.locations:
+            if loc.file_path != finding.file_path:
+                lines.append(bar + paint(loc.file_path, "path"))
+            for offset, source in enumerate(loc.snippet.splitlines()[:3]):
+                number = str(loc.line_start + offset) if loc.line_start else "·"
+                key = "YAML" if offset == 0 else ""
+                lines.append(bar + paint(f"{key:4}{number:>5} │", "muted") + paint(source, "path"))
 
-    for idx, finding in enumerate(report.findings, start=1):
-        loc = (
-            f"{finding.file_path}:{finding.line_number}"
-            if finding.line_number
-            else finding.file_path
+    for label, value in (
+        ("Por quê", finding.explanation),
+        ("Impacto", finding.expected_impact),
+        ("Risco", finding.risk_notes),
+    ):
+        if value and (verbose or (label == "Risco" and finding.change_risk == "high")):
+            lines.extend(term.row(label, value))
+    lines.append(paint("│", "muted"))
+    lines.extend(term.row("Sugestão", finding.suggestion, tone="gold"))
+    for i, step in enumerate(finding.validation_steps, 1):
+        lines.extend(term.row("Validar" if i == 1 else "", step, marker=f"{i}. "))
+    if verbose and bundle:
+        for i, assumption in enumerate(bundle.assumptions):
+            lines.extend(
+                term.row("Premissas" if i == 0 else "", assumption, marker="• ", tone="muted")
+            )
+    lines.append(paint("╰─", "muted"))
+    return lines
+
+
+def _other_findings(term: _Terminal, findings: list[Finding]) -> list[str]:
+    paint = term.paint
+    lines = ["", paint(f"Outros achados ({len(findings) - 1})", "gold")]
+    previous = findings[0].file_path
+    for finding in findings[1:]:
+        if finding.file_path != previous:
+            lines.append(paint(finding.file_path, "path"))
+            previous = finding.file_path
+        line = f"L{finding.line_number}" if finding.line_number else "—"
+        columns = (
+            paint(f"{line:<6}", "path")
+            + paint(f"{finding.rule_id:<8}", "muted")
+            + paint(f"{finding.severity.upper():<8}", finding.severity)
+            + paint(f"{finding.change_risk:<10}", finding.change_risk)
         )
-        lines.append(
-            f"{idx}. [{finding.severity.upper()} | confiança: {finding.confidence} | "
-            f"risco de alteração: {finding.change_risk}] {finding.rule_id} — {finding.title}"
+        text = textwrap.wrap(_summary(finding), term.width - 32, break_on_hyphens=False)
+        for i, part in enumerate(text):
+            lines.append((columns if i == 0 else " " * 32) + paint(part))
+    return lines
+
+
+def format_text_report(
+    report: AnalysisReport,
+    *,
+    no_color: bool = False,
+    with_usage: bool = False,
+    elapsed_ms: float | None = None,
+    verbose: bool = False,
+    include_errors: bool = True,
+) -> str:
+    """Render human-readable output without changing the report or machine formats."""
+    term = _Terminal(no_color)
+    paint = term.paint
+    mode = "GitHub API" if with_usage else "offline"
+    heading = paint(f"CI Cost Guardian v{__version__}", "gold")
+    heading += paint(f"  ·  {mode}  ·  somente leitura", "muted")
+    # Keep redirected output reproducible, including when called through the Python API.
+    if term.tty and elapsed_ms is not None:
+        heading += paint(f"  ·  YAML {elapsed_ms:.1f} ms", "path")
+
+    def counts(values, order):
+        totals = Counter(values)
+        return "  ·  ".join(
+            paint(f"{key} {totals[key]}", key if totals[key] else "muted") for key in order
         )
-        lines.append(f"   Onde: {loc} ({finding.location})")
-        lines.append(f"   Categoria: {finding.category}")
-        lines.append(f"   Evidência: {finding.evidence}")
-        lines.append(f"   Por quê: {finding.explanation}")
-        if finding.expected_impact:
-            lines.append(f"   Impacto esperado: {finding.expected_impact}")
-        if finding.risk_notes:
-            lines.append(f"   Risco: {finding.risk_notes}")
-        suggestion_indented = finding.suggestion.replace("\n", "\n     ")
-        lines.append(f"   Sugestão:\n     {suggestion_indented}")
-        if finding.validation_steps:
-            lines.append("   Como validar:")
-            for step in finding.validation_steps:
-                lines.append(f"     - {step}")
-        if finding.evidence_bundle and finding.evidence_bundle.assumptions:
-            lines.append("   Premissas:")
-            for assumption in finding.evidence_bundle.assumptions:
-                lines.append(f"     - {assumption}")
+
+    findings = _ordered(report)
+    found = "1 achado" if len(findings) == 1 else f"{len(findings)} achados"
+    errors = "1 erro" if len(report.errors) == 1 else f"{len(report.errors)} erros"
+    scanned = report.workflows_scanned
+    summary = f"{scanned} workflow{'s' if scanned != 1 else ''}  ·  {found}  ·  {errors}"
+    lines = [heading, paint("Resumo      ", "muted") + summary]
+    if not findings or verbose or report.workflows_scanned > 1:
+        lines.append(paint("Alvo        ", "muted") + paint(report.target, "path"))
+    if findings and (term.tty or verbose):
+        lines.extend(
+            [
+                paint("Severidade  ", "muted")
+                + counts((f.severity for f in findings), _SEVERITIES),
+                paint("Alteração   ", "muted")
+                + counts((f.change_risk for f in findings), ("safe", "moderate", "high")),
+            ]
+        )
+    if include_errors and report.errors:
+        lines.extend(["", paint(f"Erros de leitura/parsing ({len(report.errors)})", "high")])
+        for error in report.errors:
+            lines.append(paint("  [ERROR] ", "high") + paint(error.file_path, "path"))
+            lines.extend("    " + paint(line) for line in error.message.splitlines())
+    if not scanned and not report.errors:
+        lines.extend(["", "Nenhum workflow encontrado. Confira o alvo ou informe um arquivo YAML."])
+    elif not findings and not report.errors:
+        lines.extend(["", paint("OK", "safe") + "  Nenhum alerta encontrado pelas regras ativas."])
+
+    if verbose:
+        for finding in findings:
+            lines.append("")
+            lines.extend(_finding_lines(term, finding, verbose=True))
+        if findings:
+            lines.extend(["", paint("Os achados não comprovam gastos ou economia.", "muted")])
+    elif term.tty and findings:
         lines.append("")
-
-    lines.append(
-        "Nota: análise estática de YAML (somente leitura). "
-        "Não estima economia em dólares sem histórico de execução e cobrança."
-    )
+        lines.extend(_finding_lines(term, findings[0], verbose=False))
+        if len(findings) > 1:
+            lines.extend(_other_findings(term, findings))
+        lines.extend(
+            ["", paint("Use --verbose para ver todas as evidências e premissas.", "muted")]
+        )
+    elif findings:
+        lines[0:2] = [f"{heading}  ·  {summary}"]
+        for f in findings:
+            lines.append(
+                paint(
+                    f"{_location(f)}  {f.rule_id}  {f.severity}  risco={f.change_risk}  {_summary(f)}"
+                )
+            )
     return "\n".join(lines)
 
 
-def with_costs(static: str, costs: CostReconciliation, *, as_json: bool) -> str:
+def with_costs(
+    static: str,
+    costs: CostReconciliation,
+    *,
+    as_json: bool,
+    no_color: bool = False,
+    billing_requested: bool = True,
+) -> str:
     if as_json:
         payload = json.loads(static)
         payload["cost_analysis"] = _to_json_compatible(costs)
         return json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False)
-    lines = [static, "", "GitHub Actions | Histórico e custos", "=" * 38]
+
+    term = _Terminal(no_color)
+    paint = term.paint
+    lines = [static, "", paint("GitHub Actions | Histórico e custos", "gold")]
     obs, est, bill = costs.observed, costs.estimated, costs.billed
 
-    def money(value):
-        return f"USD {value}" if value is not None else "não informado"
+    def row(label, value, tone=""):
+        lines.extend(term.row(label, value, cost=True, tone=tone))
 
+    def money(value, currency):
+        return f"{currency} {value}" if value is not None else "não informado"
+
+    def seconds(value):
+        return f"{Decimal(value).normalize():f} s"
+
+    lines.append("")
     if obs:
-        lines.append(f"Repositório       {obs.repository}")
-        lines.append(f"Período UTC       [{obs.period.start}, {obs.period.end})")
-        lines.append(
-            f"Uso observado     {obs.total_runs} tentativas | {obs.total_jobs} jobs | {obs.cancelled_runs} canceladas"
-        )
-        lines.append(
-            f"Tempo de parede   {obs.wall_clock_seconds} s"
-        )
-        lines.append(
-            f"Tempo dos jobs    {obs.total_job_seconds} s | {obs.total_rounded_minutes} min faturáveis arredondados"
+        row("ObservedUsage", obs.repository, "path")
+        row("Período UTC", f"[{obs.period.start}, {obs.period.end})")
+        attempts = "1 tentativa" if obs.total_runs == 1 else f"{obs.total_runs} tentativas"
+        cancelled = "1 cancelada" if obs.cancelled_runs == 1 else f"{obs.cancelled_runs} canceladas"
+        jobs = "1 job" if obs.total_jobs == 1 else f"{obs.total_jobs} jobs"
+        row("Execuções", f"{attempts}  ·  {cancelled}  ·  {jobs}")
+        row("Tempo de parede", seconds(obs.wall_clock_seconds))
+        row(
+            "Tempo dos jobs",
+            f"{seconds(obs.total_job_seconds)}  ·  {obs.total_rounded_minutes} min após arredondamento",
         )
         for runner in obs.by_runner:
-            lines.append(
-                f"  {runner.runner_label} ({runner.runner_category}) — {runner.rounded_billable_minutes} min"
+            row(
+                "Runner",
+                f"{runner.runner_label} ({runner.runner_category})  ·  {runner.rounded_billable_minutes} min",
             )
-    if est:
-        lines.append(f"Estimativa         {money(est.estimated_amount)} | catálogo {est.pricing_catalog_version}")
-        lines.extend(est.evidence.assumptions)
-        lines.extend(f"  Dado ausente — {x}" for x in est.evidence.missing_data)
-    if bill:
-        lines.append(f"Cobrança Actions   status={bill.status} | somente computação do repositório")
-        if bill.status == "partial":
-            lines.append("Subtotais incompletos.")
-        lines.append(f"Bruto              {money(bill.gross_amount)}")
-        lines.append(f"Desconto           {money(bill.discount_amount)}")
-        lines.append(f"Líquido da API     {money(bill.net_amount)}")
-        paid = money(bill.effective_paid_amount)
-        lines.append(f"Efetivamente pago — {paid}")
-        lines.append(f"Resumo financeiro  bruto {money(bill.gross_amount)} | líquido {money(bill.net_amount)}")
-        if bill.effective_paid_amount is None:
-            lines.append("  O GitHub não informou o valor efetivamente pago. O líquido da API não prova pagamento.")
-    if costs.divergences:
-        lines.append(f"Divergências       {len(costs.divergences)} explicações registradas")
-        lines.extend(f"  - {d.code}: {d.description}" for d in costs.divergences)
     else:
-        lines.append("Divergências       nenhuma registrada")
+        row("ObservedUsage", "indisponível")
+
+    lines.append("")
+    if est:
+        row("EstimatedCost", money(est.estimated_amount, est.currency), "gold")
+        row("Catálogo", est.pricing_catalog_version)
+        for assumption in est.evidence.assumptions:
+            row("Premissa", assumption)
+        for missing in est.evidence.missing_data:
+            row("Dado ausente", missing)
+    else:
+        row("EstimatedCost", "indisponível")
+
+    lines.append("")
+    if bill:
+        row("BilledCost", f"{bill.status}  ·  computação do repositório")
+        if bill.status == "partial":
+            row("Atenção", "Subtotais incompletos.", "medium")
+        if bill.unavailable_reason:
+            row("Motivo", bill.unavailable_reason)
+        row("Bruto", money(bill.gross_amount, bill.currency))
+        row("Desconto", money(bill.discount_amount, bill.currency))
+        row("API de cobrança", f"líquido {money(bill.net_amount, bill.currency)}")
+    else:
+        row("BilledCost", "indisponível" if billing_requested else "não solicitado")
+    if bill or billing_requested:
+        paid = money(bill.effective_paid_amount, bill.currency) if bill else "não informado"
+        row("effective_paid_amount", f"Efetivamente pago — {paid}")
+        if not bill or bill.effective_paid_amount is None:
+            row("", "O líquido da API não comprova pagamento.", "muted")
+
+    lines.append("")
+    row("Divergências", str(len(costs.divergences)) if costs.divergences else "nenhuma registrada")
+    for reason in costs.divergences:
+        description = reason.description
+        if reason.code == "BILLING_UNAVAILABLE" and not bill and billing_requested:
+            description = "Consulta de faturamento sem resposta utilizável."
+        if len(reason.code) <= 21:
+            row(reason.code, description)
+        else:
+            row("", f"{reason.code}  ·  {description}")
     return "\n".join(lines)

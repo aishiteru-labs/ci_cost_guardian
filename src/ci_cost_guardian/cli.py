@@ -8,7 +8,9 @@ from collections.abc import Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
+from time import perf_counter
 
+from ci_cost_guardian import __version__
 from ci_cost_guardian.analyzers.usage import GitHubUsageAnalyzer
 from ci_cost_guardian.cost_models import CostDivergenceReason, TimePeriod
 from ci_cost_guardian.engine import analyze_path
@@ -20,6 +22,7 @@ from ci_cost_guardian.providers.github.billing import repository_billing
 from ci_cost_guardian.providers.github.client import identifier
 from ci_cost_guardian.reporter import (
     format_json_report,
+    format_plain_report,
     format_sarif_report,
     format_text_report,
     with_costs,
@@ -36,29 +39,63 @@ SEVERITY_RANK: dict[Severity, int] = {
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         allow_abbrev=False,
+        add_help=False,
         prog="ci-cost-guardian",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        usage="%(prog)s [alvo] [opções]",
         description=(
-            "Analisador estático somente leitura de workflows GitHub, Gitea e Forgejo Actions "
-            "para identificar configurações potencialmente custosas ou redundantes."
+            "Analise workflows do GitHub, Gitea e Forgejo. Por padrão, a análise é local e somente leitura."
         ),
+        epilog=(
+            "Exemplos\n"
+            "  ci-cost-guardian .\n"
+            "  ci-cost-guardian .github/workflows --verbose\n"
+            "  ci-cost-guardian . --format json | python3 -m json.tool\n\n"
+            "Documentação  https://github.com/aishiteru-labs/ci_cost_guardian#readme"
+        ),
+    )
+    parser.add_argument("-h", "--help", action="help", help="Mostrar esta ajuda e sair.")
+    parser.add_argument(
+        "--version",
+        action="version",
+        version=f"%(prog)s {__version__}",
+        help="Mostrar a versão instalada e sair.",
     )
     parser.add_argument(
         "target",
+        metavar="alvo",
         nargs="?",
         default=".",
         help="Arquivo YAML, pasta de workflows ou raiz do repositório (padrão: .).",
     )
-    parser.add_argument(
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument(
         "--format",
         choices=("text", "json", "sarif"),
         default="text",
         help="Texto, JSON ou SARIF 2.1.0 para Code Scanning (somente análise estática).",
+    )
+    output.add_argument(
+        "--plain",
+        dest="format",
+        action="store_const",
+        const="plain",
+        help="Um achado por linha em TSV, sem cabeçalho ou cores.",
+    )
+    parser.add_argument(
+        "-v",
+        "--verbose",
+        action="store_true",
+        help="Mostrar evidências, premissas e validações de todos os achados em texto.",
     )
     parser.add_argument(
         "--fail-on",
         choices=("none", "info", "low", "medium", "high"),
         default="none",
         help="Retorna código de saída 1 se houver achados com severidade >= ao limite escolhido.",
+    )
+    parser.add_argument(
+        "--no-color", action="store_true", help="Desativar cores ANSI no relatório de texto."
     )
     group = parser.add_argument_group("GitHub Actions (opcional, requer GITHUB_TOKEN)")
     group.add_argument("--with-usage", action="store_true", help="Consultar histórico via HTTPS.")
@@ -94,6 +131,10 @@ def _timestamp(value):
 
 
 def _validate(args):
+    if args.verbose and args.format != "text":
+        raise ValueError("Use --verbose com --format text.")
+    if args.format == "plain" and args.with_usage:
+        raise ValueError("Use --format text ou --format json com --with-usage.")
     if args.format == "sarif" and args.with_usage:
         raise ValueError("SARIF cobre apenas achados estáticos. Use text ou json com --with-usage.")
     extras = (
@@ -191,23 +232,43 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         _validate(args)
     except (ValueError, InvalidOperation, OverflowError) as exc:
-        parser.error(f"Parâmetros de uso inválidos. {exc}")
+        parser.error(f"{exc} Consulte ci-cost-guardian --help.")
 
+    started = perf_counter()
     try:
         report = analyze_path(args.target)
     except FileNotFoundError as exc:
-        print(f"Erro: {exc}", file=sys.stderr)
+        print(f"Erro: {exc}\nConfira o caminho ou execute ci-cost-guardian .", file=sys.stderr)
         return 2
 
-    formatter = {
-        "text": format_text_report,
-        "json": format_json_report,
-        "sarif": format_sarif_report,
-    }
-    output = formatter[args.format](report)
+    if args.format in ("text", "plain"):
+        for error in report.errors:
+            print(f"Erro: {error.file_path!r} — {error.message!r}", file=sys.stderr)
+    if args.format == "plain":
+        output = format_plain_report(report)
+    elif args.format == "text":
+        output = format_text_report(
+            report,
+            no_color=args.no_color,
+            with_usage=args.with_usage,
+            verbose=args.verbose,
+            include_errors=False,
+            elapsed_ms=(perf_counter() - started) * 1000,
+        )
+    elif args.format == "sarif":
+        output = format_sarif_report(report)
+    else:
+        output = format_json_report(report)
     if args.with_usage:
-        output = with_costs(output, _collect(args), as_json=args.format == "json")
-    print(output)
+        output = with_costs(
+            output,
+            _collect(args),
+            as_json=args.format == "json",
+            no_color=args.no_color,
+            billing_requested=bool(args.billing_scope),
+        )
+    if output:
+        print(output)
 
     if args.fail_on != "none":
         threshold = SEVERITY_RANK[args.fail_on]

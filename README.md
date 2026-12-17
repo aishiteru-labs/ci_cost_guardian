@@ -1,14 +1,47 @@
 # CI Cost Guardian
 
-**CI Cost Guardian — read-only CI waste, risk, usage, and billing intelligence.**
+[![CI](https://github.com/aishiteru-labs/ci_cost_guardian/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/aishiteru-labs/ci_cost_guardian/actions/workflows/ci.yml)
+[![License Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](pyproject.toml)
 
-CI Cost Guardian is a Python CLI and analysis engine for GitHub Actions, Gitea Actions, and Forgejo Actions. It starts with safe, offline static analysis and can optionally collect GitHub Actions execution history and billing data. It never executes workflows or modifies the repository being analyzed.
+CI Cost Guardian helps open-source maintainers spot duplicate runs, oversized test matrices, and missing safeguards in GitHub, Gitea, and Forgejo Actions. You can inspect workflows locally without a paid SaaS subscription, an API token, or an upload.
 
-The default command is fully offline:
+The CLI reads workflow YAML without running jobs or editing files. After [installation](#installation), run these commands from your repository root for a terminal report or a SARIF 2.1.0 file.
 
 ```bash
 ci-cost-guardian .
+ci-cost-guardian . --format sarif > ci-cost-guardian.sarif
 ```
+
+[GitHub Action](#github-action) · [Opt-in GitHub usage and billing](#opt-in-usage-and-billing-analysis) · [Known limitations](#known-limitations)
+
+## Example from expressjs/express
+
+In the [pinned Express workflow](benchmarks/workflows/expressjs__express/.github/workflows/ci.yml#L47), two operating systems and nine Node.js versions produce 18 test combinations. The Markdown path exclusion applies to `push` only. A documentation-only pull request can still trigger the full matrix.
+
+Run this example from a checkout of CI Cost Guardian.
+
+```bash
+ci-cost-guardian benchmarks/workflows/expressjs__express/.github/workflows/ci.yml --format text
+```
+
+Interactive output in Portuguese, with ANSI styling removed. The scan time varies.
+
+```text
+CI Cost Guardian v0.3.0  ·  offline  ·  somente leitura  ·  YAML 5.7 ms
+Resumo      1 workflow  ·  5 achados  ·  0 erros
+Severidade  high 0  ·  medium 1  ·  low 4  ·  info 0
+Alteração   safe 4  ·  moderate 1  ·  high 0
+
+╭─ CCG006  ·  MEDIUM  ·  risco moderate  ·  confiança medium
+│  Matriz de 18 combinações em PR sem filtro de paths
+│  benchmarks/workflows/expressjs__express/.github/workflows/ci.yml:47
+│  YAML   47 │      matrix:
+│         48 │        os: [ubuntu-latest, windows-latest]
+│         49 │        node-version: [18, 19, 20, 21, 22, 23, 24, 25, 26]
+```
+
+Before adding path filters, check which jobs are required for merging. Skipping a required workflow can leave a pull request waiting for a check.
 
 ## Capabilities
 
@@ -54,11 +87,21 @@ ci-cost-guardian . --format json
 ci-cost-guardian . --format sarif
 ```
 
-`text` is intended for terminal review. `json` preserves the v0.2 report schema. `sarif` emits SARIF 2.1.0 with native rules, result levels, file locations, line numbers when available, explanations, suggestions, and parse-error notifications.
+In a terminal, `text` highlights the highest-severity finding with numbered YAML, a suggestion and validation steps. The remaining findings appear in a short list with line numbers and change risk. Use `-v` or `--verbose` for the complete report, including assumptions and risk notes for every finding. Use `--no-color` or set `NO_COLOR=1` to turn off styling.
+
+Pipes and CI logs get a compact summary and one line per finding. For scripts, `--plain` emits only tab-separated findings in this order — file, line, rule ID, severity, change risk and summary. Empty results produce zero bytes in this mode. Text and TSV diagnostics go to stderr. Use `--plain` on its own for static analysis, without `--format`, `--verbose` or `--with-usage`.
+
+```bash
+ci-cost-guardian --version
+ci-cost-guardian . --verbose
+ci-cost-guardian . --plain | cut -f 3 | sort | uniq -c
+```
+
+`json` preserves the v0.2 report schema. `sarif` emits SARIF 2.1.0 with native rules, result levels, file locations, line numbers when available, explanations, suggestions, and parse-error notifications.
 
 High findings map to SARIF `error`, medium findings to `warning`, and low or informational findings to `note`. SARIF paths are repository-relative when the target is a repository or workflow directory.
 
-To upload a generated file to GitHub Code Scanning, use the official upload action in a workflow with the required security permissions:
+The following example shows how to upload a report to GitHub Code Scanning after installing the CLI. The workflow needs permission to write security events. See [known limitations](#known-limitations) for validation status.
 
 ```yaml
 - name: Analyze CI workflows
@@ -73,45 +116,73 @@ To upload a generated file to GitHub Code Scanning, use the official upload acti
 
 ### GitHub Action
 
-The composite Action accepts the same optional history and billing settings as the CLI. Replace `./` below with a pinned release reference when using the published Action.
-
-Offline analysis does not request or use a token:
+The composite Action runs the CLI bundled with the selected tag. It requires Bash, Python 3.11+ (`python3`) and PyYAML 6.0.1+ on the runner. It does not install packages or contact GitHub during static analysis. For an offline runner, preinstall PyYAML in the Python environment and cache the Actions. On a fresh hosted runner, prepare the environment before analysis as shown below. Checkout and dependency setup can use the network.
 
 ```yaml
+- uses: actions/checkout@v7
+  with:
+    persist-credentials: false
+- uses: actions/setup-python@v7
+  with:
+    python-version: "3.11"
+- run: python3 -m pip install "PyYAML>=6.0.1"
 - name: Analyze workflows offline
-  uses: ./
+  uses: aishiteru-labs/ci_cost_guardian@v0.3.0
   with:
     target: .
     format: terminal
     fail-on: high
 ```
 
-For static SARIF output, the Action writes `ci-cost-guardian.sarif` in the workspace and also emits it to the step log. It does not upload the file:
+Replace the analysis step above with one of the following examples. In SARIF mode, the Action writes `ci-cost-guardian.sarif` to the workspace, prints the report and sets the workspace-relative `sarif-file` output. It keeps the report even when the severity threshold fails. Other formats leave the output empty. Uploading is a separate, optional step.
 
 ```yaml
 - name: Analyze workflows as SARIF
-  uses: ./
+  id: guardian
+  uses: aishiteru-labs/ci_cost_guardian@v0.3.0
   with:
     target: .
     format: sarif
+    fail-on: none
+- name: Verify local report
+  env:
+    REPORT: ${{ steps.guardian.outputs.sarif-file }}
+  run: test -s "$REPORT"
 ```
 
-Usage collection is opt-in. When enabled, the Action exposes `${{ github.token }}` to the CLI only through the `GITHUB_TOKEN` environment variable; it is not passed as an argument, written to a file, or printed in logs. Grant only the permissions needed by the selected endpoints:
+For history, grant the job `contents: read` and `actions: read`. Only `with-usage: true` passes `${{ github.token }}` to the analyzer through the `GITHUB_TOKEN` environment variable. There is no token input. Billing is a separate opt-in and may be unavailable to the workflow token. When access is denied, the report keeps available usage and identifies the billing error.
 
 ```yaml
 - name: Analyze usage history
-  uses: ./
+  uses: aishiteru-labs/ci_cost_guardian@v0.3.0
   with:
     target: .
     with-usage: true
-    repo: OWNER/REPO
+    repo: ${{ github.repository }}
     since: "2026-01-01"
     until: "2026-02-01"
-    billing-scope: organization
+    # billing-scope: organization  # Optional for an organization-owned repository.
     format: json
 ```
 
-`ObservedUsage` is measured Actions execution history. `EstimatedCost` is a separate projection calculated from observed runner usage and the local pricing catalog. `BilledCost` contains amounts reported by GitHub's billing API; it is not reconstructed from duration or estimated cost. Billing data is requested only when `billing-scope` is set.
+#### Action inputs
+
+| Input | Default | Purpose |
+| --- | --- | --- |
+| `target` | `.` | Repository root, workflow directory or YAML file. |
+| `format` | `terminal` | `terminal` or `text`, `json`, or static-only `sarif`. |
+| `fail-on` | `high` | Exit 1 at or above `info`, `low`, `medium` or `high`. Use `none` for reporting only. |
+| `with-usage` | `false` | Enable GitHub API calls. All inputs below require this option. |
+| `repo` | — | Required `OWNER/REPO` for history. |
+| `since` | — | Required inclusive start, UTC date or timestamp with offset. |
+| `until` | — | Required exclusive end, UTC date or timestamp with offset. |
+| `billing-scope` | — | Optional `organization`, `user` or `enterprise` query for whole UTC days. |
+| `billing-account` | — | Requires a scope. Use the repository owner for user or organization, or provide the enterprise slug for enterprise. |
+| `max-pages` | `10` | Limit each history listing to 1–100 pages. |
+| `public` | `false` | Estimate usage under public repository pricing. |
+| `allowance-usd` | `0` | Compute allowance in USD. Choose this or `allowance-minutes`. |
+| `allowance-minutes` | `0` | Legacy allowance in weighted minutes. |
+| `credits` | `0` | Available credits in USD for the selected period. |
 
 ### Opt-in usage and billing analysis
 
@@ -133,7 +204,7 @@ The financial model keeps three concepts strictly separate:
 
 - `ObservedUsage` describes measured runs, attempts, jobs, parallelism, cancellations, runner classes, wall-clock time, job time, and per-job rounded minutes.
 - `EstimatedCost` is a transparent projection based on a versioned Decimal pricing catalog, runner rates, historical tariffs, allowances, and credits.
-- `BilledCost` contains values returned by the GitHub Billing Usage API. It is never reconstructed from duration or copied from `net_amount`. `effective_paid_amount` remains unknown unless the provider explicitly reports it.
+- `BilledCost` contains amounts returned by the GitHub Billing Usage API. The CLI never infers a charge from job duration or copies `net_amount` into `effective_paid_amount`. The latter remains unknown without evidence of payment.
 
 The optional report includes `cost_analysis` with evidence and reconciliation reasons. An unavailable or partial provider response is reported explicitly and does not erase static findings.
 
@@ -161,7 +232,7 @@ python3 -m pip install -e ".[dev]"
 
 ## Offline benchmark
 
-The benchmark uses the pinned local corpus under `benchmarks/`. It scans 69 workflows and maintains 44 manually reviewed labels. Labels were assigned after reading the corresponding YAML. They include true positives, false positives, true negatives, and uncertain cases. Unlabeled findings are never counted automatically.
+The benchmark uses the pinned local corpus under `benchmarks/`. It scans 69 workflows (66 public workflows and 3 curated anti-patterns) and maintains 44 manually reviewed labels. Labels were assigned after reading the corresponding YAML. They include true positives, false positives, true negatives, and uncertain cases. Unlabeled findings are never counted automatically.
 
 ```bash
 python3 benchmarks/run_benchmark.py
@@ -170,6 +241,10 @@ python3 benchmarks/run_benchmark.py
 The benchmark does not use the network.
 
 ## Known limitations
+
+> **Live validation pending.** The test suite uses offline fixtures for the GitHub Billing API. A live billing query and an end-to-end SARIF upload to GitHub Code Scanning still need verification. SARIF generation is covered by local tests.
+
+- SARIF is for static findings only. Use `text` or `json` with `--with-usage`.
 
 - Static YAML cannot measure historical duration, run frequency, or real spend.
 - Dynamic matrices are skipped when their cardinality cannot be established statically.
@@ -188,7 +263,10 @@ python3 benchmarks/run_benchmark.py
 
 All HTTP scenarios in the test suite use offline fixtures and mocks.
 
+### Release builds
+
+Pushing a `v*` tag runs the same checks as CI, including the local composite Action. The release job checks that the tag matches the version in `pyproject.toml` before running `python -m build`. Download the source distribution and wheel from the `python-distributions` workflow artifact within 14 days. This workflow does not publish to PyPI or create a GitHub Release.
+
 ## License
 
 Apache-2.0. See [LICENSE](LICENSE).
-

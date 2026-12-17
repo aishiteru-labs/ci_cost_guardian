@@ -1,16 +1,16 @@
 name: CI Cost Guardian
-description: Analyze GitHub Actions workflows for potential waste and operational risks.
+description: Check GitHub, Gitea and Forgejo workflows offline, with optional GitHub usage and billing.
 inputs:
   target:
     description: Workflow file, workflow directory, or repository root to analyze.
     required: false
     default: "."
   format:
-    description: Output format (terminal, json, or sarif). terminal is rendered as text; sarif also creates ci-cost-guardian.sarif.
+    description: Use terminal (alias for text), text, json, or sarif. SARIF is static only.
     required: false
     default: terminal
   fail-on:
-    description: Minimum finding severity that fails the step.
+    description: Minimum severity for exit code 1 (info, low, medium, high), or none.
     required: false
     default: high
   with-usage:
@@ -21,16 +21,16 @@ inputs:
     description: GitHub repository in OWNER/REPO format (required when with-usage is true).
     required: false
   since:
-    description: Inclusive start date/time for usage history (required when with-usage is true).
+    description: Inclusive UTC date or timestamp with timezone, required for usage.
     required: false
   until:
-    description: Exclusive end date/time for usage history (required when with-usage is true).
+    description: Exclusive UTC date or timestamp with timezone, required for usage.
     required: false
   billing-scope:
-    description: Optional billing scope to query (organization, user, or enterprise).
+    description: Optional organization, user, or enterprise billing query for whole UTC days.
     required: false
   billing-account:
-    description: Billing account identifier; required for enterprise billing.
+    description: Billing account (repository owner by default, required for enterprise).
     required: false
   max-pages:
     description: Maximum pages to fetch per list request (1-100; default 10).
@@ -40,7 +40,7 @@ inputs:
     required: false
     default: "false"
   allowance-usd:
-    description: Available compute allowance in USD for the selected period.
+    description: Compute allowance in USD for the period (mutually exclusive with allowance-minutes).
     required: false
   allowance-minutes:
     description: Simulated legacy allowance in weighted minutes (mutually exclusive with allowance-usd).
@@ -49,16 +49,16 @@ inputs:
     description: Available GitHub credits in USD for the selected period.
     required: false
 
+outputs:
+  sarif-file:
+    description: Workspace-relative SARIF report path, empty for other formats.
+    value: ${{ steps.analyze.outputs.sarif-file }}
+
 runs:
   using: composite
   steps:
-    - uses: actions/setup-python@v5
-      with:
-        python-version: "3.11"
-    - name: Install CI Cost Guardian
-      shell: bash
-      run: python -m pip install "$GITHUB_ACTION_PATH"
     - name: Analyze workflows
+      id: analyze
       shell: bash
       env:
         INPUT_TARGET: ${{ inputs.target }}
@@ -79,18 +79,24 @@ runs:
       run: |
         set -euo pipefail
         case "$INPUT_FORMAT" in
-          terminal) cli_format=text ;;
+          terminal|text) cli_format=text ;;
           json|sarif) cli_format="$INPUT_FORMAT" ;;
           *)
-            echo "Unsupported format: $INPUT_FORMAT (expected terminal, json, or sarif)." >&2
+            echo "Expected terminal, text, json, or sarif." >&2
             exit 2
             ;;
         esac
 
-        args=("$INPUT_TARGET" --format "$cli_format" --fail-on "$INPUT_FAIL_ON")
+        args=(--format "$cli_format" --fail-on="$INPUT_FAIL_ON")
         case "$INPUT_WITH_USAGE" in
-          true) args+=(--with-usage) ;;
-          false) ;;
+          true)
+            if [[ "$cli_format" == sarif || -z "${GITHUB_TOKEN:-}" ]]; then
+              echo "Usage requires GITHUB_TOKEN and terminal, text, or json output." >&2
+              exit 2
+            fi
+            args+=(--with-usage)
+            ;;
+          false) unset GITHUB_TOKEN ;;
           *)
             echo "Invalid with-usage value: expected true or false." >&2
             exit 2
@@ -115,8 +121,30 @@ runs:
             ;;
         esac
 
-        if [[ "$cli_format" == sarif ]]; then
-          ci-cost-guardian "${args[@]}" | tee ci-cost-guardian.sarif
-        else
-          ci-cost-guardian "${args[@]}"
+        # The runner supplies dependencies. Never download packages during analysis.
+        if ! python3 -P -B -c 'import sys, yaml; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; then
+          echo "Prepare the runner with Python 3.11+ and PyYAML >= 6.0.1 before this step." >&2
+          exit 2
         fi
+        # Run the checked-out Action version, never a CLI from the target repository.
+        export PYTHONPATH="$GITHUB_ACTION_PATH/src"
+        cli=(python3 -B -P -m ci_cost_guardian.cli "${args[@]}" -- "$INPUT_TARGET")
+        if [[ "$cli_format" != sarif ]]; then
+          exec "${cli[@]}"
+        fi
+
+        # A threshold failure still produces a report. Never follow an existing symlink.
+        report="$GITHUB_WORKSPACE/ci-cost-guardian.sarif"
+        tmp="$(mktemp "$GITHUB_WORKSPACE/.ci-cost-guardian.XXXXXXXX")"
+        trap 'rm -f "$tmp"' EXIT
+        status=0
+        "${cli[@]}" > "$tmp" || status=$?
+        if (( status <= 1 )) && [[ -s "$tmp" ]]; then
+          [[ ! -d "$report" ]] || exit 2
+          mv -f "$tmp" "$report"
+          echo "sarif-file=ci-cost-guardian.sarif" >> "$GITHUB_OUTPUT"
+          cat "$report"
+        elif (( status == 0 )); then
+          exit 2
+        fi
+        exit "$status"

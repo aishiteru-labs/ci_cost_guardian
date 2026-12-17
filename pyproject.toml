@@ -1,13 +1,13 @@
 [build-system]
-requires = ["setuptools>=68.0"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "ci-cost-guardian"
-version = "0.2.0"
-description = "CI Preflight Intelligence: read-only, offline static analyzer for GitHub Actions workflows."
+version = "0.3.0"
+description = "Offline workflow analysis for GitHub, Gitea, and Forgejo Actions with opt-in GitHub usage and billing reports."
 readme = "README.md"
-license = {text = "Apache-2.0"}
+license = "Apache-2.0"
 requires-python = ">=3.11"
 dependencies = [
     "PyYAML>=6.0.1",
