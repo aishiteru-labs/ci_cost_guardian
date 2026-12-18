@@ -6,6 +6,7 @@ import re
 from dataclasses import replace
 from typing import Any
 
+from ci_cost_guardian.i18n import tr
 from ci_cost_guardian.models import (
     EvidenceBundle,
     EvidenceLocation,
@@ -41,10 +42,7 @@ def _span_for_yaml_path(
     if span is not None:
         return _slice_lines(workflow, span[0], span[1])
 
-    if (
-        fallback_line is not None
-        and 1 <= fallback_line <= len(workflow.raw_lines)
-    ):
+    if fallback_line is not None and 1 <= fallback_line <= len(workflow.raw_lines):
         end = min(len(workflow.raw_lines), fallback_line + 2)
         return _slice_lines(workflow, fallback_line, end)
 
@@ -180,26 +178,41 @@ def _build_derived_facts_and_assumptions(
             facts["cancel_in_progress"] = conc.cancel_in_progress
         if finding.category in {"contextual_heuristic", "informational"}:
             assumptions.append(
-                "A análise estática não sabe se a equipe exige execução completa de todos os commits de um PR."
+                tr(
+                    "The team may require a full run for each commit in a pull request.",
+                    "A análise estática não sabe se a equipe exige execução completa de todos os commits de um PR.",
+                )
             )
 
     elif rid == "CCG002":
         assumptions.extend(
             [
-                "A ausência de palavras-chave nativas no YAML não garante compatibilidade com Linux; scripts externos não são inspecionados.",
-                "O custo relativo depende da duração real e da frequência de disparo do job.",
+                tr(
+                    "External scripts may require native tools even when the YAML has no platform hints.",
+                    "A ausência de palavras-chave nativas no YAML não garante compatibilidade com Linux; scripts externos não são inspecionados.",
+                ),
+                tr(
+                    "Relative cost depends on run frequency and duration.",
+                    "O custo relativo depende da duração real e da frequência de disparo do job.",
+                ),
             ]
         )
 
     elif rid == "CCG003":
         facts["github_default_timeout_minutes"] = 360
         assumptions.append(
-            "O YAML não informa a duração média histórica do job; o limite padrão do GitHub Actions é 360 minutos."
+            tr(
+                "The YAML contains no historical duration. The usual GitHub Actions job timeout is 360 minutes.",
+                "O YAML não informa a duração média histórica do job; o limite padrão do GitHub Actions é 360 minutos.",
+            )
         )
 
     elif rid == "CCG004":
         assumptions.append(
-            "O repositório ou organização pode já definir uma política global de retenção de artefatos."
+            tr(
+                "A repository or organization policy may already set retention.",
+                "O repositório ou organização pode já definir uma política global de retenção de artefatos.",
+            )
         )
 
     elif rid == "CCG005":
@@ -208,8 +221,14 @@ def _build_derived_facts_and_assumptions(
         facts["repository_partial"] = repo_ctx.is_partial
         assumptions.extend(
             [
-                "Assume que commits enviados em branches sem filtro de integração também possuem Pull Request aberto.",
-                "Regras de Branch Protection e checks obrigatórios externos ao YAML não são visíveis offline.",
+                tr(
+                    "Assumes some pushes to feature branches have open pull requests.",
+                    "Assume que commits enviados em branches sem filtro de integração também possuem Pull Request aberto.",
+                ),
+                tr(
+                    "Branch protection and required checks are outside the YAML.",
+                    "Regras de Branch Protection e checks obrigatórios externos ao YAML não são visíveis offline.",
+                ),
             ]
         )
 
@@ -222,8 +241,14 @@ def _build_derived_facts_and_assumptions(
         facts["has_path_filter_step"] = workflow_ctx.has_path_filter_step
         assumptions.extend(
             [
-                "O YAML não revela a proporção de PRs que alteram apenas documentação ou arquivos inertes.",
-                "Adicionar `paths-ignore` exige verificar antes se o workflow é um Required Status Check no GitHub.",
+                tr(
+                    "The share of documentation-only pull requests is unknown.",
+                    "O YAML não revela a proporção de PRs que alteram apenas documentação ou arquivos inertes.",
+                ),
+                tr(
+                    "Check for required status checks before adding `paths-ignore`.",
+                    "Adicionar `paths-ignore` exige verificar antes se o workflow é um Required Status Check no GitHub.",
+                ),
             ]
         )
 
@@ -231,14 +256,31 @@ def _build_derived_facts_and_assumptions(
         facts["job_count"] = len(workflow_ctx.jobs)
         assumptions.extend(
             [
-                "Scripts externos (ex.: `./scripts/setup.sh`) e workflows reutilizáveis externos não são inspecionados offline.",
-                "O benefício do cache depende do tamanho das dependências e da taxa de acerto da chave escolhida.",
+                tr(
+                    "External scripts and remote reusable workflows are outside this scan.",
+                    "Scripts externos (ex.: `./scripts/setup.sh`) e workflows reutilizáveis externos não são inspecionados offline.",
+                ),
+                tr(
+                    "Cache value depends on dependency size and hit rate.",
+                    "O benefício do cache depende do tamanho das dependências e da taxa de acerto da chave escolhida.",
+                ),
             ]
+        )
+
+    elif rid == "CCG008":
+        assumptions.append(
+            tr(
+                "Tags and branches can move. No remote reference or publisher was verified.",
+                "Tags e branches podem mudar. Nenhuma referência ou autoria foi verificada remotamente.",
+            )
         )
 
     if repo_ctx.is_partial:
         assumptions.append(
-            f"Análise parcial: {repo_ctx.parse_error_count} arquivo(s) do repositório falharam no parsing."
+            tr(
+                f"Partial analysis. Failed to parse {repo_ctx.parse_error_count} repository files.",
+                f"Análise parcial: {repo_ctx.parse_error_count} arquivo(s) do repositório falharam no parsing.",
+            )
         )
 
     return facts, tuple(assumptions)
@@ -253,10 +295,14 @@ class EvidenceEngine:
         workflow_ctx: WorkflowContext,
         repo_ctx: RepositoryContext,
     ) -> Finding:
+        if finding.rule_id == "CCG009" and finding.evidence_bundle:
+            return finding
         wf = workflow_ctx.workflow
         locations = _resolve_locations(finding, wf)
         primary_line = (
-            locations[0].line_start if locations and locations[0].line_start is not None else finding.line_number
+            locations[0].line_start
+            if locations and locations[0].line_start is not None
+            else finding.line_number
         )
         derived_facts, assumptions = _build_derived_facts_and_assumptions(
             finding, workflow_ctx, repo_ctx

@@ -15,39 +15,40 @@ def test_interactive_summary(monkeypatch, capsys):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setattr(sys.stdout, "isatty", lambda: True)
     monkeypatch.setenv("COLUMNS", "80")
-    assert main([EXPRESS, "--no-color"]) == 0
+    assert main(["--lang", "pt-BR", EXPRESS, "--no-color"]) == 0
     summary = capsys.readouterr().out
-    assert "Outros achados (4)" in summary
+    assert "Outros achados (6)" in summary
     assert summary.count("CCG003") == 3 and "CCG007" in summary
     assert "jobs.lint" in summary and "jobs.coverage" in summary
     assert max(map(len, summary.splitlines())) <= 80
-    assert main([EXPRESS, "-v", "--no-color"]) == 0
+    assert main(["--lang", "pt-BR", EXPRESS, "-v", "--no-color"]) == 0
     detail = capsys.readouterr().out
-    assert detail.count("Sugestão") == 5 and "Premissas" in detail
+    assert detail.count("Sugestão") == 7 and "Premissas" in detail
     assert len(summary) < len(detail) / 2
 
 
 def test_pipe_records_and_verbose(capsys):
-    assert main([EXPRESS]) == 0
+    assert main(["--lang", "pt-BR", EXPRESS]) == 0
     lines = capsys.readouterr().out.splitlines()
-    assert len(lines) == 6
+    assert len(lines) == 8
     assert "somente leitura" in lines[0]
     assert all(line.startswith(EXPRESS + ":") for line in lines[1:])
-    assert main([EXPRESS, "--verbose"]) == 0
-    assert capsys.readouterr().out.count("Evidência") == 5
+    assert main(["--lang", "pt-BR", EXPRESS, "--verbose"]) == 0
+    assert capsys.readouterr().out.count("Evidência") == 7
 
 
 def test_plain_tsv_has_no_header_or_ansi(capsys):
-    assert main([EXPRESS, "--plain", "--fail-on", "medium"]) == 1
+    assert main(["--lang", "pt-BR", EXPRESS, "--plain", "--fail-on", "medium"]) == 1
     out, err = capsys.readouterr()
     assert not err and "\x1b" not in out
     rows = [line.split("\t") for line in out.splitlines()]
-    assert len(rows) == 5 and all(len(row) == 6 for row in rows)
+    assert sum("\tCCG009\t" in line for line in out.splitlines()) == 2
+    assert len(rows) == 7 and all(len(row) == 6 for row in rows)
     assert rows[0][:5] == [EXPRESS, "47", "CCG006", "medium", "moderate"]
 
 
 def test_empty_and_invalid_inputs(tmp_path, capsys):
-    assert main([str(tmp_path)]) == 0
+    assert main(["--lang", "pt-BR", str(tmp_path)]) == 0
     out = capsys.readouterr().out
     assert "Nenhum workflow encontrado" in out and "OK" not in out
     assert main([str(tmp_path), "--plain"]) == 0

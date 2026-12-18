@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from ci_cost_guardian.i18n import tr
 from ci_cost_guardian.models import (
     Finding,
     JobContext,
@@ -100,17 +101,18 @@ class WorkflowOverlapRule:
                 return findings
 
             on_line = (
-                wf.triggers["push"].line_number
-                or wf.triggers["pull_request"].line_number
-                or 1
+                wf.triggers["push"].line_number or wf.triggers["pull_request"].line_number or 1
             )
             branch_info = (
                 f"branches={list(triggers.push_branches)}"
                 if triggers.push_branches
-                else "sem filtro de branches"
+                else tr("no branch filter", "sem filtro de branches")
             )
             partial_note = (
-                f" Jobs sem filtro de `github.event_name`: {', '.join(unguarded_jobs)}."
+                tr(
+                    f" Jobs without a `github.event_name` condition: {', '.join(unguarded_jobs)}.",
+                    f" Jobs sem filtro de `github.event_name`: {', '.join(unguarded_jobs)}.",
+                )
                 if len(unguarded_jobs) < len(workflow_ctx.jobs)
                 else ""
             )
@@ -124,18 +126,30 @@ class WorkflowOverlapRule:
                     location="on",
                     line_number=on_line,
                     evidence=(
-                        f"Gatilhos `push` ({branch_info}) e `pull_request` ativos no mesmo "
-                        f"workflow.{partial_note}"
+                        tr(
+                            f"Both `push` ({branch_info}) and `pull_request` trigger this workflow.{partial_note}",
+                            f"Gatilhos `push` ({branch_info}) e `pull_request` ativos no mesmo "
+                            f"workflow.{partial_note}",
+                        )
                     ),
-                    title="Sobreposição provável de execuções entre `push` e `pull_request`",
+                    title=tr(
+                        "Potential overlap between push and pull request runs",
+                        "Sobreposição provável de execuções entre `push` e `pull_request`",
+                    ),
                     explanation=(
-                        "Quando `push` não está restrito a branches de integração/release e coexiste "
-                        "com `pull_request`, cada commit enviado a uma branch com PR aberto dispara "
-                        "duas execuções semelhantes."
+                        tr(
+                            "Pushing to a branch with an open pull request may trigger two similar runs.",
+                            "Quando `push` não está restrito a branches de integração/release e coexiste "
+                            "com `pull_request`, cada commit enviado a uma branch com PR aberto dispara "
+                            "duas execuções semelhantes.",
+                        )
                     ),
                     suggestion=(
-                        "Restrinja `on.push.branches` às branches de integração (ex.: `main`) se os "
-                        "checks de PR já validam branches de feature, ou diferencie jobs via `if:`."
+                        tr(
+                            "Limit `on.push.branches` to integration branches if pull request checks cover feature branches, or distinguish jobs with `if`.",
+                            "Restrinja `on.push.branches` às branches de integração (ex.: `main`) se os "
+                            "checks de PR já validam branches de feature, ou diferencie jobs via `if:`.",
+                        )
                     ),
                 )
             )
@@ -175,18 +189,30 @@ class WorkflowOverlapRule:
                     location="on.push",
                     line_number=on_line,
                     evidence=(
-                        f"`push` amplo em {wf.file_path} e `pull_request` em "
-                        f"{other.workflow.file_path} compartilham jobs operacionalmente "
-                        f"equivalentes ({', '.join(equivalent_jobs)})."
+                        tr(
+                            f"Broad pushes in {wf.file_path} and pull requests in {other.workflow.file_path} share similar jobs ({', '.join(equivalent_jobs)}).",
+                            f"`push` amplo em {wf.file_path} e `pull_request` em "
+                            f"{other.workflow.file_path} compartilham jobs operacionalmente "
+                            f"equivalentes ({', '.join(equivalent_jobs)}).",
+                        )
                     ),
-                    title="Possível sobreposição entre workflows distintos de `push` e `pull_request`",
+                    title=tr(
+                        "Push and pull request workflows may overlap",
+                        "Possível sobreposição entre workflows distintos de `push` e `pull_request`",
+                    ),
                     explanation=(
-                        "Dois workflows no mesmo repositório respondem a `push` amplo e `pull_request` "
-                        "com jobs que compartilham identificadores e operações equivalentes."
+                        tr(
+                            "Two workflows in this repository run similarly named jobs with equivalent operations on different events.",
+                            "Dois workflows no mesmo repositório respondem a `push` amplo e `pull_request` "
+                            "com jobs que compartilham identificadores e operações equivalentes.",
+                        )
                     ),
                     suggestion=(
-                        "Verifique se ambos executam as mesmas validações e considere restringir "
-                        "`on.push.branches` às branches principais."
+                        tr(
+                            "Compare the checks and consider restricting `on.push.branches` to integration branches.",
+                            "Verifique se ambos executam as mesmas validações e considere restringir "
+                            "`on.push.branches` às branches principais.",
+                        )
                     ),
                 )
             )

@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import os
+import stat
 from pathlib import Path
 from typing import Any
 
 import yaml
 
+from ci_cost_guardian.i18n import tr
 from ci_cost_guardian.models import (
     ConcurrencyConfig,
     Job,
@@ -31,7 +34,26 @@ def _make_line_loader(
     """Cria um SafeLoader com suporte a merge keys, detecção de duplicatas e spans exatos."""
 
     class _LineLoader(yaml.SafeLoader):
-        pass
+        """Reject recursive or disproportionately expanded YAML before construction."""
+
+        def get_single_data(self) -> Any:
+            node = self.get_single_node()
+            if node is None:
+                return None
+            pending = [(node, 0)]
+            budget = 200_000
+            while pending:
+                current, depth = pending.pop()
+                budget -= 1
+                if depth > 100 or budget < 0:
+                    raise WorkflowParseError(
+                        tr("YAML expansion limit exceeded.", "Limite de expansão YAML excedido.")
+                    )
+                if isinstance(current, yaml.SequenceNode):
+                    pending.extend((v, depth + 1) for v in current.value)
+                elif isinstance(current, yaml.MappingNode):
+                    pending.extend((v, depth + 1) for pair in current.value for v in pair)
+            return self.construct_document(node)
 
     def _construct_mapping(
         loader: _LineLoader, node: yaml.MappingNode, deep: bool = False
@@ -45,8 +67,11 @@ def _make_line_loader(
             if key in seen_keys:
                 key_label = "on" if key is True else str(key)
                 raise WorkflowParseError(
-                    f"Chave YAML duplicada '{key_label}' em {file_path} "
-                    f"(linhas {seen_keys[key]} e {line})."
+                    tr(
+                        f"Duplicate YAML key '{key_label}' in {file_path} (lines {seen_keys[key]} and {line}).",
+                        f"Chave YAML duplicada '{key_label}' em {file_path} "
+                        f"(linhas {seen_keys[key]} e {line}).",
+                    )
                 )
             seen_keys[key] = line
 
@@ -150,6 +175,11 @@ def _parse_triggers(
     return triggers
 
 
+def _text(value: object) -> str | None:
+    """Treat non-string commands and references as unavailable."""
+    return value if isinstance(value, str) else None
+
+
 def _parse_steps(
     raw_steps: Any,
     line_map: dict[tuple[int, str], int],
@@ -168,9 +198,9 @@ def _parse_steps(
         with_args = item.get("with")
         steps.append(
             Step(
-                name=item.get("name"),
-                uses=item.get("uses"),
-                run=item.get("run"),
+                name=_text(item.get("name")),
+                uses=_text(item.get("uses")),
+                run=_text(item.get("run")),
                 with_args=with_args if isinstance(with_args, dict) else {},
                 line_number=step_line,
                 raw=item,
@@ -190,7 +220,6 @@ def _parse_jobs(
         jid = str(job_id)
         job_line = line_map.get((id(raw_jobs), jid))
         if not isinstance(job_body, dict):
-            jobs[jid] = Job(id=jid, line_number=job_line)
             continue
         strategy = job_body.get("strategy")
         matrix = strategy.get("matrix") if isinstance(strategy, dict) else None
@@ -199,9 +228,9 @@ def _parse_jobs(
         needs = _parse_needs(job_body.get("needs"))
         jobs[jid] = Job(
             id=jid,
-            name=job_body.get("name"),
+            name=_text(job_body.get("name")),
             runs_on=job_body.get("runs-on"),
-            uses=job_body.get("uses"),
+            uses=_text(job_body.get("uses")),
             if_condition=job_body.get("if"),
             steps=_parse_steps(job_body.get("steps"), line_map),
             strategy_matrix=matrix if isinstance(matrix, dict) else None,
@@ -253,7 +282,7 @@ def _build_node_spans(
                 spans[f"jobs.{jid}"] = _trim_span(span_map[jkey])
             if not isinstance(job_body, dict):
                 continue
-            for sub in ("runs-on", "concurrency", "strategy", "timeout-minutes"):
+            for sub in ("runs-on", "concurrency", "strategy", "timeout-minutes", "uses"):
                 skey = (id(job_body), sub)
                 if skey in span_map:
                     spans[f"jobs.{jid}.{sub}"] = _trim_span(span_map[skey])
@@ -266,6 +295,14 @@ def _build_node_spans(
             if isinstance(raw_steps, list):
                 for idx, step in enumerate(raw_steps):
                     if isinstance(step, dict):
+                        if (id(step), "run") in span_map:
+                            spans[f"jobs.{jid}.steps.{idx}.run"] = _trim_span(
+                                span_map[id(step), "run"]
+                            )
+                        if (id(step), "uses") in span_map:
+                            spans[f"jobs.{jid}.steps.{idx}.uses"] = _trim_span(
+                                span_map[id(step), "uses"]
+                            )
                         step_starts: list[int] = []
                         step_ends: list[int] = []
                         for k in step:
@@ -280,10 +317,19 @@ def _build_node_spans(
     return spans
 
 
+def is_circle(path: str | Path) -> bool:
+    """Match only the CircleCI configuration path."""
+    return Path(path).parts[-2:] == (".circleci", "config.yml")
+
+
 def parse_workflow_text(content: str, file_path: str = "<memory>") -> Workflow:
     """Faz o parsing de uma string YAML para um objeto Workflow normalizado."""
+    if len(content.encode("utf-8")) > MAX_WORKFLOW_BYTES:
+        raise WorkflowParseError(tr("Workflow exceeds 2 MiB.", "Workflow excede 2 MiB."))
     if not content.strip():
-        raise WorkflowParseError(f"Arquivo de workflow vazio: {file_path}")
+        raise WorkflowParseError(
+            tr(f"Empty workflow file: {file_path}", f"Arquivo de workflow vazio: {file_path}")
+        )
 
     line_map: dict[tuple[int, str], int] = {}
     span_map: dict[tuple[int, str], tuple[int, int]] = {}
@@ -292,12 +338,35 @@ def parse_workflow_text(content: str, file_path: str = "<memory>") -> Workflow:
         raw_data = yaml.load(content, Loader=loader)
     except WorkflowParseError:
         raise
-    except yaml.YAMLError as exc:
-        raise WorkflowParseError(f"YAML inválido em {file_path}: {exc}") from exc
+    except (yaml.YAMLError, TypeError, RecursionError, ValueError, OverflowError) as exc:
+        raise WorkflowParseError(
+            tr(f"Invalid YAML in {file_path}: {exc}", f"YAML inválido em {file_path}: {exc}")
+        ) from exc
 
     if not isinstance(raw_data, dict):
         raise WorkflowParseError(
-            f"Estrutura inválida em {file_path}: esperado um mapeamento YAML na raiz."
+            tr(
+                f"Expected a YAML mapping at the root of {file_path}.",
+                f"Estrutura inválida em {file_path}: esperado um mapeamento YAML na raiz.",
+            )
+        )
+
+    if Path(file_path).name == ".gitlab-ci.yml" or is_circle(file_path):
+        spans = {str(key): span_map[id(raw_data), str(key)] for key in raw_data}
+        for name, job in raw_data.items():
+            if isinstance(job, dict) and "script" in job:
+                spans[f"{name}.script"] = span_map[id(job), "script"]
+        if is_circle(file_path):
+            spans.update(_build_node_spans(raw_data, span_map, tuple(content.splitlines())))
+            orbs = raw_data.get("orbs")
+            if isinstance(orbs, dict):
+                for name in orbs:
+                    spans[f"orbs.{name}"] = span_map[id(orbs), str(name)]
+        return Workflow(
+            file_path=file_path,
+            raw=raw_data,
+            raw_lines=tuple(content.splitlines()),
+            node_spans=spans,
         )
 
     # PyYAML (YAML 1.1) converte a chave `on:` sem aspas para o booleano `True`.
@@ -318,7 +387,7 @@ def parse_workflow_text(content: str, file_path: str = "<memory>") -> Workflow:
 
     return Workflow(
         file_path=file_path,
-        name=raw_data.get("name"),
+        name=_text(raw_data.get("name")),
         triggers=_parse_triggers(raw_on, on_line, line_map),
         concurrency=_parse_concurrency(raw_data.get("concurrency"), raw_data, line_map),
         jobs=_parse_jobs(raw_data.get("jobs"), line_map),
@@ -329,18 +398,50 @@ def parse_workflow_text(content: str, file_path: str = "<memory>") -> Workflow:
 
 
 def parse_workflow_file(path: str | Path) -> Workflow:
+    """Parse one bounded workflow file."""
+    return read_workflow(path)[0]
+
+
+def _read_bytes(path: Path) -> bytes:
+    """Read a regular file, walking directory descriptors without following symlinks on POSIX."""
+    if os.open not in os.supports_dir_fd or not hasattr(os, "O_NOFOLLOW"):
+        if any(p.is_symlink() for p in (path, *path.parents)) or not path.is_file():
+            raise OSError("Unsafe path")
+        with path.open("rb") as stream:
+            return stream.read(MAX_WORKFLOW_BYTES + 1)
+    parts = path.absolute().parts
+    directory = os.open(parts[0], os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        for part in parts[1:-1]:
+            child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory)
+            os.close(directory)
+            directory = child
+        fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+    finally:
+        os.close(directory)
+    with os.fdopen(fd, "rb") as stream:
+        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+            raise OSError("Expected regular file")
+        return stream.read(MAX_WORKFLOW_BYTES + 1)
+
+
+def read_workflow(path: str | Path) -> tuple[Workflow, str]:
     """Lê um arquivo YAML com limite efetivo de bytes e retorna Workflow normalizado."""
     file_path = Path(path)
     try:
-        with file_path.open("rb") as fh:
-            raw_bytes = fh.read(MAX_WORKFLOW_BYTES + 1)
+        raw_bytes = _read_bytes(file_path)
         if len(raw_bytes) > MAX_WORKFLOW_BYTES:
             raise WorkflowParseError(
-                f"Arquivo excede o limite de {MAX_WORKFLOW_BYTES} bytes: {file_path}"
+                tr(
+                    f"File exceeds {MAX_WORKFLOW_BYTES} bytes: {file_path}",
+                    f"Arquivo excede o limite de {MAX_WORKFLOW_BYTES} bytes: {file_path}",
+                )
             )
         content = raw_bytes.decode("utf-8")
     except WorkflowParseError:
         raise
     except (OSError, UnicodeDecodeError) as exc:
-        raise WorkflowParseError(f"Não foi possível ler {file_path}: {exc}") from exc
-    return parse_workflow_text(content, file_path=str(file_path))
+        raise WorkflowParseError(
+            tr(f"Could not read {file_path}: {exc}", f"Não foi possível ler {file_path}: {exc}")
+        ) from exc
+    return parse_workflow_text(content, file_path=str(file_path)), content

@@ -1,0 +1,6 @@
+include action.yml CHANGELOG.md CODE_OF_CONDUCT.md CONTRIBUTING.md SECURITY.md
+recursive-include .github/workflows *.yml
+recursive-include benchmarks *.json *.py *.yaml *.yml
+recursive-include tests *.json *.py
+recursive-include docs *.md *.gif *.svg
+include src/ci_cost_guardian/data/demo_express_ci.yml src/ci_cost_guardian/data/EXPRESS-LICENSE.txt

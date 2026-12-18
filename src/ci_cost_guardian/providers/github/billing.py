@@ -3,6 +3,8 @@
 from datetime import datetime, timedelta
 from decimal import Decimal
 
+from ci_cost_guardian.i18n import tr
+
 from ...cost_models import BilledCost, CostEvidence
 from ..base import BillingFetchResult, ProviderError, ProviderRateLimitError, RawBillingUsageItem
 from .client import Collection
@@ -47,7 +49,7 @@ def _item(row):
 
 def fetch_billing(client, scope, account, period):
     if scope not in _PATH:
-        raise ValueError("Escopo de cobrança inválido.")
+        raise ValueError(tr("Invalid billing scope.", "Escopo de cobrança inválido."))
     path = f"/{_PATH[scope]}/{account}/settings/billing/usage"
     c = Collection(client)
     items = []
@@ -57,7 +59,11 @@ def fetch_billing(client, scope, account, period):
     end = period.end
     if start.time() != datetime.min.time() or end.time() != datetime.min.time():
         return BillingFetchResult(
-            "unavailable", scope, (), c.metadata(), "Billing requer dias UTC completos."
+            "unavailable",
+            scope,
+            (),
+            c.metadata(),
+            tr("Billing requires full UTC days.", "Billing requer dias UTC completos."),
         )
     day = start.date()
     try:
@@ -81,7 +87,10 @@ def fetch_billing(client, scope, account, period):
                     item = _item(row)
                     if item in seen:
                         c.truncated = True
-                        reason = "Itens idênticos sem ID. Total ambíguo."
+                        reason = tr(
+                            "Identical items without IDs make the total ambiguous.",
+                            "Itens idênticos sem ID. Total ambíguo.",
+                        )
                         continue
                     seen.add(item)
                     items.append(item)
@@ -92,9 +101,14 @@ def fetch_billing(client, scope, account, period):
         c.truncated = True
         reason = str(exc)
         if isinstance(exc, ProviderRateLimitError):
-            reason += f" Aguarde {exc.retry_after_seconds} s."
+            reason += tr(
+                f" Wait {exc.retry_after_seconds} s.", f" Aguarde {exc.retry_after_seconds} s."
+            )
     if c.truncated:
-        reason = reason or "Coleta parcial ou item de cobrança inválido."
+        reason = reason or tr(
+            "Partial collection or invalid billing item.",
+            "Coleta parcial ou item de cobrança inválido.",
+        )
     status = ("partial" if items else "unavailable") if c.truncated else "available"
     return BillingFetchResult(status, scope, items, c.metadata(), reason)
 
@@ -149,7 +163,10 @@ def repository_billing(result, repository, period):
         missing_data=missing,
         source_refs=result.metadata.endpoints_called,
         limitations=(
-            "Somente computação Actions. Valores parciais são subtotais. Pagamento não informado.",
+            tr(
+                "Actions compute only. Partial values are subtotals.",
+                "Somente computação Actions. Valores parciais são subtotais. Pagamento não informado.",
+            ),
         ),
         metadata={"repository": repository, "scope": result.scope, "items": rows},
     )
@@ -160,7 +177,9 @@ def repository_billing(result, repository, period):
         gross_amount=gross,
         discount_amount=discount,
         net_amount=net,
-        unavailable_reason=(result.unavailable_reason or "Nenhum item atribuível.")
+        unavailable_reason=(
+            result.unavailable_reason or tr("No attributable items.", "Nenhum item atribuível.")
+        )
         if not rows
         else None,
         evidence=evidence,

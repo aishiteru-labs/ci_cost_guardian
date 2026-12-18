@@ -1,10 +1,9 @@
-# CI Cost Guardian v0.2 — Arquitetura Técnica
+# CI Cost Guardian 2.0 architecture
 
-## Pipeline de Execução
+1. **CLI** selects a display language and validates the target, output mode and optional GitHub window. The bundled demo reads a pinned Express workflow through package resources.
+2. **Discovery and parsing** isolate Actions directories, GitLab and CircleCI. A bounded SafeLoader rejects oversized input, duplicate keys and excessive YAML expansion. It preserves raw lines and node spans for evidence. Repository scans skip symlinks.
+3. **Analysis** builds per-forge Actions contexts. Local and contextual rules produce findings, then risk and evidence stages attach supporting detail. GitLab and CircleCI use independent local-job analyzers. All three paths share the CCG009 command recognizer. It tokenizes literal strings and never invokes a shell. Dynamic configuration, external includes and orb contents stay unresolved.
+4. **Reports** retain the v1 JSON structure, SARIF 2.1.0 and six-column TSV. HTML escapes data and uses a hash-restricted inline script. Patch mode retains source snapshots only for the current invocation. It validates insertions by comparing reparsed YAML with the intended mapping, then emits unified diffs. It never opens a target for writing.
+5. **Optional usage** starts only with `--with-usage`. Provider records feed observed usage, separate Decimal estimates and repository-attributed billing. Reconciliation reports discrepancies and preserves missing data. No API net amount substitutes for payment evidence.
 
-1. **Workflow Parser (`parser.py`)**: Lê arquivos `.yml`/`.yaml` com limite de 2 MiB, suporte a merge keys (`<<`), rejeição explícita de chaves duplicadas e normalização de `on: true` (PyYAML 1.1).
-2. **Context Engine (`context.py`)**: Constrói `WorkflowContext` e `RepositoryContext` recursivamente congelados (`frozen=True`, `tuple`, `MappingProxyType`) sem mutar os workflows originais.
-3. **Waste Analyzer (`analyzers/waste.py`)**: Executa regras locais v0.1 (`Rule`) e contextuais v0.2 (`ContextualRule`).
-4. **Risk Analyzer (`analyzers/risk.py`)**: Avalia `change_risk` (`safe`, `moderate`, `high`), `risk_notes`, `expected_impact` e `validation_steps` conforme presença de deploys, `environment:`, branches protegidas e *Required Status Checks*.
-5. **Evidence & Recommendation Engine (`evidence.py`)**: Anexa `EvidenceBundle` com `EvidenceLocation` (trecho literal de `raw_lines`, sem invenção), `derived_facts` e `assumptions`.
-6. **Reporters (`reporter.py`) & CLI (`cli.py`)**: Serializam `AnalysisReport` em texto de terminal ou JSON mantendo retrocompatibilidade integral com a v0.1.
+The composite Action captures HTML or SARIF in a temporary workspace file and replaces the report path atomically. It preserves severity failures. Upload and publication are separate operations. See [usage](usage.md) and [benchmark results](benchmark-findings.md).

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "description": "Manual ground-truth labels for CI Cost Guardian v0.2 offline benchmark. Unlabeled corpus findings are reported separately and never auto-counted as TP.",
+  "description": "44 inherited cases, 181 v1 agent reviews and three v2 agent reviews. Six same-repository cases were rechecked as negatives in v2. See docs/benchmark-findings.md.",
   "labels": [
     {
       "workflow_id": "expressjs__express/.github/workflows/ci.yml",
@@ -353,6 +353,1662 @@
       "ground_truth": "UNCERTAIN",
       "pattern": "distinct_deploy_dependencies",
       "rationale": "Both jobs explicitly disable package-manager-cache. Build installs in playground and publish conditionally installs in playground/deploy with release credentials. Shared dependencies and safe reuse are unproven."
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-binaries.yml",
+      "rule_id": "CCG001",
+      "location": "Build binaries",
+      "ground_truth": "UNCERTAIN",
+      "pattern": "conditional_pr_cancellation",
+      "rationale": "L23. Binary builds already restrict cancellation to pull_request on the build-binaries ref group. This is an expression notice, not missing protection.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-docker.yml",
+      "rule_id": "CCG001",
+      "location": "[ruff] Build Docker image",
+      "ground_truth": "TP",
+      "pattern": "pr_concurrency",
+      "rationale": "L16. A pull request editing Dockerfile can repeat docker-build without a group. Scope cancellation to PRs because callable jobs also publish.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-wasm.yml",
+      "rule_id": "CCG001",
+      "location": "Build wasm",
+      "ground_truth": "UNCERTAIN",
+      "pattern": "conditional_pr_cancellation",
+      "rationale": "L18. The build-wasm group uses github.ref and cancels on pull_request. No defect follows from the expression alone.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/memory_report.yaml",
+      "rule_id": "CCG001",
+      "location": "Run memory report",
+      "ground_truth": "UNCERTAIN",
+      "pattern": "conditional_pr_cancellation",
+      "rationale": "L36. The memory report already groups by ref name and PR number or SHA. Conditional PR cancellation appears intentional.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/release.yml",
+      "rule_id": "CCG001",
+      "location": "Release",
+      "ground_truth": "UNCERTAIN",
+      "pattern": "pr_concurrency",
+      "rationale": "L23. Release planning runs on PRs, but the same file gates signing and publishing behind dispatch. Whether a plan can be superseded is unclear.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/ty-ecosystem-analyzer.yaml",
+      "rule_id": "CCG001",
+      "location": "ty ecosystem-analyzer",
+      "ground_truth": "UNCERTAIN",
+      "pattern": "conditional_pr_cancellation",
+      "rationale": "L39. The ecosystem analyzer includes the PR number in its group and checks the event before cancellation.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/typing_conformance.yaml",
+      "rule_id": "CCG001",
+      "location": "Run typing conformance",
+      "ground_truth": "UNCERTAIN",
+      "pattern": "conditional_pr_cancellation",
+      "rationale": "L29. Typing conformance already cancels on the PR event using a ref and PR number group. This notice needs no assumed change.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/add-to-project.yml",
+      "rule_id": "CCG001",
+      "location": "Add to Project",
+      "ground_truth": "UNCERTAIN",
+      "pattern": "pr_concurrency",
+      "rationale": "L4. Project membership automation serves issue events and pull_request_target. The safety of cancelling the project update is unknown.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/build-docs.yml",
+      "rule_id": "CCG001",
+      "location": "Build Docs",
+      "ground_truth": "TP",
+      "pattern": "pr_concurrency",
+      "rationale": "L6. A PR update can rerun changes, langs and build-docs without a group. The path check does not serialize builds.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/create-draft-release.yml",
+      "rule_id": "CCG001",
+      "location": "Create Draft Release",
+      "ground_truth": "FP",
+      "pattern": "non_superseding_event",
+      "rationale": "L4. Only closed PRs qualify, with a merged and release-label gate. Successive pushes cannot supersede this operation.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/detect-conflicts.yml",
+      "rule_id": "CCG001",
+      "location": "Conflict detector",
+      "ground_truth": "UNCERTAIN",
+      "pattern": "pr_concurrency",
+      "rationale": "L4. The synchronize event can repeat but conflict labeling writes to PRs, and the suggested pull_request condition misses pull_request_target.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/guard-dependencies.yml",
+      "rule_id": "CCG001",
+      "location": "Guard Dependencies",
+      "ground_truth": "UNCERTAIN",
+      "pattern": "pr_concurrency",
+      "rationale": "L4. The dependency guard reads metadata and can comment and close a PR. Interrupting the moderation step could leave partial actions.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/issue-manager.yml",
+      "rule_id": "CCG001",
+      "location": "Issue Manager",
+      "ground_truth": "FP",
+      "pattern": "non_superseding_event",
+      "rationale": "L12. Only labeled PR events reach Issue Manager. Each label is a separate event, not a superseding commit.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/pre-commit.yml",
+      "rule_id": "CCG001",
+      "location": "pre-commit",
+      "ground_truth": "UNCERTAIN",
+      "pattern": "pr_concurrency",
+      "rationale": "L4. The workflow checks out the PR head and can push fixes. Cancellation safety depends on whether the push has started.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/test-redistribute.yml",
+      "rule_id": "CCG001",
+      "location": "Test Redistribute",
+      "ground_truth": "TP",
+      "pattern": "pr_concurrency",
+      "rationale": "L7. PR commits can repeat building and checking the distribution. No group protects test-redistribute.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/test.yml",
+      "rule_id": "CCG001",
+      "location": "Test",
+      "ground_truth": "TP",
+      "pattern": "pr_concurrency",
+      "rationale": "L7. The test and benchmark graph accepts successive PR pushes. The changes job selects work but provides no concurrency group.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/zizmor.yml",
+      "rule_id": "CCG001",
+      "location": "Zizmor",
+      "ground_truth": "TP",
+      "pattern": "pr_concurrency",
+      "rationale": "L7. Zizmor scans pull requests without a group. A new revision can supersede the previous scan.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "anti_patterns/.github/workflows/ap_ccg005_overlap.yml",
+      "rule_id": "CCG001",
+      "location": "Anti-Pattern Overlap",
+      "ground_truth": "TP",
+      "pattern": "pr_concurrency",
+      "rationale": "L4. Both push and pull_request can reach the fixture test. No concurrency control is declared for PR updates.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "anti_patterns/.github/workflows/ap_ccg006_matrix.yml",
+      "rule_id": "CCG001",
+      "location": "Anti-Pattern Matrix",
+      "ground_truth": "TP",
+      "pattern": "pr_concurrency",
+      "rationale": "L2. A new pull request revision can repeat this fixture matrix without superseding the prior jobs.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "anti_patterns/.github/workflows/ap_ccg007_cache.yml",
+      "rule_id": "CCG001",
+      "location": "Anti-Pattern Uncached Setup",
+      "ground_truth": "TP",
+      "pattern": "pr_concurrency",
+      "rationale": "L2. Neither lint nor test in this pull request fixture declares a concurrency group.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-binaries.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.sdist",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L42. jobs.sdist selects depot-ubuntu-24.04-4 and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-binaries.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.macos-x86_64",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L82. jobs.macos-x86_64 selects ${{ github.repository == 'astral-sh/ruff' && 'namespace-profile-macos-15' || 'macos-15' }} and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-binaries.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.macos-aarch64",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L134. jobs.macos-aarch64 selects ${{ github.repository == 'astral-sh/ruff' && 'namespace-profile-macos-15' || 'macos-15' }} and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-binaries.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.windows",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L204. jobs.windows selects ${{ github.repository == 'astral-sh/ruff' && 'namespace-profile-windows-2022-x86-64-16x32' || 'windows-latest' }} and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-binaries.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.linux",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L293. jobs.linux selects ${{ matrix.target == 'x86_64-unknown-linux-gnu' && 'depot-ubuntu-24.04-8' || 'depot-ubuntu-24.04-4' }} and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-binaries.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.linux-aarch64",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L371. jobs.linux-aarch64 selects depot-ubuntu-24.04-arm-8 and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-binaries.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.linux-cross",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L446. jobs.linux-cross selects depot-ubuntu-24.04-4 and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-binaries.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.musllinux",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L537. jobs.musllinux selects depot-ubuntu-24.04-4 and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-binaries.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.musllinux-cross",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L604. jobs.musllinux-cross selects depot-ubuntu-24.04-4 and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-docker.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.docker-build",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L33. jobs.docker-build selects ${{ github.repository == 'astral-sh/ruff' && 'github-ubuntu-24.04-x86_64-4' || 'ubuntu-latest' }} and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-docker.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.docker-publish",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L114. jobs.docker-publish selects ${{ github.repository == 'astral-sh/ruff' && 'github-ubuntu-24.04-x86_64-4' || 'ubuntu-latest' }} and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-docker.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.docker-publish-extra",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L188. jobs.docker-publish-extra selects ${{ github.repository == 'astral-sh/ruff' && 'github-ubuntu-24.04-x86_64-4' || 'ubuntu-latest' }} and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-docker.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.docker-republish",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L296. jobs.docker-republish selects ${{ github.repository == 'astral-sh/ruff' && 'github-ubuntu-24.04-x86_64-4' || 'ubuntu-latest' }} and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-playground.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.build",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L23. jobs.build selects ${{ github.repository == 'astral-sh/ruff' && 'github-ubuntu-24.04-x86_64-4' || 'ubuntu-latest' }} and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-wasm.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.build",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L34. jobs.build selects ${{ github.repository == 'astral-sh/ruff' && 'github-ubuntu-24.04-x86_64-4' || 'ubuntu-latest' }} and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/ci.yaml",
+      "rule_id": "CCG003",
+      "location": "jobs.determine_changes",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L62. jobs.determine_changes selects ${{ github.repository == 'astral-sh/ruff' && 'github-ubuntu-24.04-x86_64-4' || 'ubuntu-latest' }} and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/ci.yaml",
+      "rule_id": "CCG003",
+      "location": "jobs.cargo-shear",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L1185. jobs.cargo-shear selects ${{ github.repository == 'astral-sh/ruff' && 'github-ubuntu-24.04-x86_64-4' || 'ubuntu-latest' }} and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/ci.yaml",
+      "rule_id": "CCG003",
+      "location": "jobs.ty-completion-evaluation",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L1199. jobs.ty-completion-evaluation selects ${{ github.repository == 'astral-sh/ruff' && 'depot-ubuntu-22.04-16' || 'ubuntu-latest' }} and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/ci.yaml",
+      "rule_id": "CCG003",
+      "location": "jobs.required-checks-passed",
+      "ground_truth": "UNCERTAIN",
+      "pattern": "conditional_slim_runner",
+      "rationale": "L1762. jobs.required-checks-passed has no timeout but switches between a custom runner and ubuntu-slim. The latter falls outside the rule’s intended scope.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/daily_fuzz.yaml",
+      "rule_id": "CCG003",
+      "location": "jobs.create-issue-on-failure",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L96. jobs.create-issue-on-failure selects ${{ github.repository == 'astral-sh/ruff' && 'github-ubuntu-24.04-x86_64-4' || 'ubuntu-latest' }} and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/notify-dependents.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.update-dependents",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L21. jobs.update-dependents selects ${{ github.repository == 'astral-sh/ruff' && 'github-ubuntu-24.04-x86_64-4' || 'ubuntu-latest' }} and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/publish-crates.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.crates-publish-ruff",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L19. crates-publish-ruff configures Cargo publish.timeout=600. That limit does not set timeout-minutes for the job.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/publish-docs.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.mkdocs",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L29. jobs.mkdocs selects ${{ github.repository == 'astral-sh/ruff' && 'github-ubuntu-24.04-x86_64-4' || 'ubuntu-latest' }} and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/publish-mirror.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.publish-mirror",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L24. jobs.publish-mirror selects ${{ github.repository == 'astral-sh/ruff' && 'github-ubuntu-24.04-x86_64-4' || 'ubuntu-latest' }} and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/publish-playground.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.publish",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L32. jobs.publish selects ${{ github.repository == 'astral-sh/ruff' && 'github-ubuntu-24.04-x86_64-4' || 'ubuntu-latest' }} and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/publish-pypi.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.pypi-publish",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L23. jobs.pypi-publish selects ${{ github.repository == 'astral-sh/ruff' && 'github-ubuntu-24.04-x86_64-4' || 'ubuntu-latest' }} and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/publish-ty-playground.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.build",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L34. jobs.build selects ${{ github.repository == 'astral-sh/ruff' && 'github-ubuntu-24.04-x86_64-4' || 'ubuntu-latest' }} and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/publish-ty-playground.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.publish",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L71. jobs.publish selects ${{ github.repository == 'astral-sh/ruff' && 'github-ubuntu-24.04-x86_64-4' || 'ubuntu-latest' }} and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/publish-versions.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.publish-versions",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L21. jobs.publish-versions selects ${{ github.repository == 'astral-sh/ruff' && 'github-ubuntu-24.04-x86_64-4' || 'ubuntu-latest' }} and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/publish-wasm.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.publish",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L19. jobs.publish selects ${{ github.repository == 'astral-sh/ruff' && 'github-ubuntu-24.04-x86_64-4' || 'ubuntu-latest' }} and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/release-prepare.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.prepare-release",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L18. jobs.prepare-release selects ${{ github.repository == 'astral-sh/ruff' && 'github-ubuntu-24.04-x86_64-4' || 'ubuntu-latest' }} and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/release.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.release-gate",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L40. jobs.release-gate selects ${{ github.repository == 'astral-sh/ruff' && 'github-ubuntu-24.04-x86_64-4' || 'ubuntu-latest' }} and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/release.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.plan",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L58. jobs.plan selects \"depot-ubuntu-24.04-4\" and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/release.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.generate-checksum-manifest",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L185. jobs.generate-checksum-manifest selects \"depot-ubuntu-24.04-4\" and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/release.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.build-global-artifacts",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L243. jobs.build-global-artifacts selects \"depot-ubuntu-24.04-4\" and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/release.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.host",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L308. jobs.host selects \"depot-ubuntu-24.04-4\" and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/release.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.announce",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L425. jobs.announce selects \"depot-ubuntu-24.04-4\" and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/sign-release-binaries.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.prepare",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L23. jobs.prepare selects depot-ubuntu-24.04-4 and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/sign-release-binaries.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.sign-macos",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L125. jobs.sign-macos selects ${{ github.repository_owner == 'astral-sh' && 'github-ubuntu-24.04-x86_64-4' || 'ubuntu-24.04' }} and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/sign-release-binaries.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.sign-windows",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L170. jobs.sign-windows selects windows-2025 and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/sign-release-binaries.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.assemble",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L209. jobs.assemble selects depot-ubuntu-24.04-4 and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/sign-release-binaries.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.verify-macos",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L302. jobs.verify-macos selects ${{ matrix.platform.runner }} and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/sign-release-binaries.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.verify-windows",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L365. jobs.verify-windows selects ${{ matrix.platform.runner }} and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/sync-ruff-dev.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.sync",
+      "ground_truth": "UNCERTAIN",
+      "pattern": "conditional_slim_runner",
+      "rationale": "L18. jobs.sync has no timeout but switches between a custom runner and ubuntu-slim. The latter falls outside the rule’s intended scope.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/sync-ruff-security.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.sync",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L15. jobs.sync selects ${{ github.repository == 'astral-sh/ruff' && 'github-ubuntu-24.04-x86_64-4' || 'ubuntu-latest' }} and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/sync_typeshed.yaml",
+      "rule_id": "CCG003",
+      "location": "jobs.create-issue-on-failure",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L406. jobs.create-issue-on-failure selects ${{ github.repository == 'astral-sh/ruff' && 'github-ubuntu-24.04-x86_64-4' || 'ubuntu-latest' }} and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "expressjs__express/.github/workflows/codeql.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.analyze",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L28. jobs.analyze selects ubuntu-latest and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "expressjs__express/.github/workflows/legacy.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.test",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L28. jobs.test selects ${{ matrix.os }} and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "expressjs__express/.github/workflows/legacy.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.coverage",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L73. jobs.coverage selects ubuntu-latest and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "expressjs__express/.github/workflows/npm-publish.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.publish",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L16. jobs.publish selects ubuntu-latest and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "expressjs__express/.github/workflows/scorecard.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.analysis",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L21. jobs.analysis selects ubuntu-latest and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "junegunn__fzf/.github/workflows/release.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.release",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L18. jobs.release selects macos-latest and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "junegunn__fzf/.github/workflows/release.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.msi",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L92. jobs.msi selects windows-latest and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "junegunn__fzf/.github/workflows/winget.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.publish",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L24. jobs.publish selects ubuntu-latest and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "pallets__flask/.github/workflows/lock.yaml",
+      "rule_id": "CCG003",
+      "location": "jobs.lock",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L15. jobs.lock selects ubuntu-latest and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "pallets__flask/.github/workflows/pre-commit.yaml",
+      "rule_id": "CCG003",
+      "location": "jobs.main",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L11. jobs.main selects ubuntu-latest and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "pallets__flask/.github/workflows/tests.yaml",
+      "rule_id": "CCG003",
+      "location": "jobs.tests",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L13. jobs.tests selects ${{ matrix.os || 'ubuntu-latest' }} and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "pallets__flask/.github/workflows/tests.yaml",
+      "rule_id": "CCG003",
+      "location": "jobs.typing",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L46. jobs.typing selects ubuntu-latest and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "pallets__flask/.github/workflows/zizmor.yaml",
+      "rule_id": "CCG003",
+      "location": "jobs.zizmor",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L13. jobs.zizmor selects ubuntu-latest and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/build-docs.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.docs-all-green",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L118. jobs.docs-all-green selects ubuntu-latest and has no job-level timeout-minutes. This branch protection gate does little work. The missing limit alone says nothing about urgency.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/translate.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.langs",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L42. jobs.langs selects ubuntu-latest and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/translate.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.translate",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L73. jobs.translate selects ubuntu-latest and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "anti_patterns/.github/workflows/ap_ccg005_overlap.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.test",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L6. jobs.test selects ubuntu-latest and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "anti_patterns/.github/workflows/ap_ccg006_matrix.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.test",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L4. jobs.test selects ${{ matrix.os }} and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "anti_patterns/.github/workflows/ap_ccg007_cache.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.lint",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L4. jobs.lint selects ubuntu-latest and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "anti_patterns/.github/workflows/ap_ccg007_cache.yml",
+      "rule_id": "CCG003",
+      "location": "jobs.test",
+      "ground_truth": "TP",
+      "pattern": "job_no_explicit_timeout",
+      "rationale": "L12. jobs.test selects ubuntu-latest and has no job-level timeout-minutes.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-binaries.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.macos-x86_64.Upload wheels",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L109. The upload of wheels-macos-x86_64 has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-binaries.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.macos-aarch64.Upload wheels",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L179. The upload of wheels-aarch64-apple-darwin has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-binaries.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.macos-aarch64.Upload binary",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L195. The upload of artifacts-aarch64-apple-darwin has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-binaries.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.windows.Upload wheels",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L272. The upload of wheels-${{ matrix.platform.target }} has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-binaries.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.windows.Upload binary",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L284. The upload of artifacts-${{ matrix.platform.target }} has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-binaries.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.linux.Upload wheels",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L343. The upload of wheels-${{ matrix.target }} has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-binaries.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.linux.Upload binary",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L362. The upload of artifacts-${{ matrix.target }} has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-binaries.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.linux-aarch64.Upload wheels",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L418. The upload of wheels-aarch64-unknown-linux-gnu has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-binaries.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.linux-aarch64.Upload binary",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L437. The upload of artifacts-aarch64-unknown-linux-gnu has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-binaries.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.linux-cross.Upload wheels",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L509. The upload of wheels-${{ matrix.platform.target }} has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-binaries.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.linux-cross.Upload binary",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L528. The upload of artifacts-${{ matrix.platform.target }} has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-binaries.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.musllinux.Upload wheels",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L576. The upload of wheels-${{ matrix.target }} has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-binaries.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.musllinux.Upload binary",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L595. The upload of artifacts-${{ matrix.target }} has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-binaries.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.musllinux-cross.Upload wheels",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L647. The upload of wheels-${{ matrix.platform.target }} has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-binaries.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.musllinux-cross.Upload binary",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L666. The upload of artifacts-${{ matrix.platform.target }} has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-playground.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.build.Upload Ruff playground",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L47. The upload of ruff-playground-dist-${{ github.run_id }}-${{ github.run_attempt }} has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-wasm.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.build.Upload wasm artifact",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L61. The upload of wasm-npm-${{ matrix.target }} has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/ci.yaml",
+      "rule_id": "CCG004",
+      "location": "jobs.ecosystem.Upload Results",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L869. The upload of ecosystem-result has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/ci.yaml",
+      "rule_id": "CCG004",
+      "location": "jobs.ecosystem.Upload full reports",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L900. The upload of ecosystem-html has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/ci.yaml",
+      "rule_id": "CCG004",
+      "location": "jobs.fuzz-ty.Upload the fuzz status messages",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L1051. The upload of ty-fuzz-status has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/daily_fuzz.yaml",
+      "rule_id": "CCG004",
+      "location": "jobs.fuzz.Upload the fuzz report",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L84. The upload of daily-fuzz-issue has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/memory_report.yaml",
+      "rule_id": "CCG004",
+      "location": "jobs.memory_report.Upload diff",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L127. The upload of memory_report_diff has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/release.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.plan.Cache dist",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L102. The upload of cargo-dist-cache has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/release.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.plan.Upload dist-manifest.json",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L120. The upload of artifacts-plan-dist-manifest has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/release.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.generate-checksum-manifest.Upload synthesized local dist manifest",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L231. The upload of artifacts-build-local-manifest has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/release.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.build-global-artifacts.Upload artifacts",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L300. The upload of artifacts-build-global has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/release.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.host.Upload dist-manifest.json",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L367. The upload of artifacts-dist-manifest has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/sign-release-binaries.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.prepare.Upload unsigned macOS executables",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L97. The upload of unsigned-binaries-macos-${{ github.run_id }}-${{ github.run_attempt }} has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/sign-release-binaries.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.prepare.Upload unsigned Windows executables",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L105. The upload of unsigned-binaries-windows-${{ github.run_id }}-${{ github.run_attempt }} has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/sign-release-binaries.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.prepare.Upload assembly inputs",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L113. The upload of signing-assembly-inputs-${{ github.run_id }}-${{ github.run_attempt }} has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/sign-release-binaries.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.sign-macos.Upload signed executable wheel members",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L162. The upload of signed-binaries-macos-${{ github.run_id }}-${{ github.run_attempt }} has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/sign-release-binaries.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.sign-windows.Upload signed executable wheel members",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L201. The upload of signed-binaries-windows-${{ github.run_id }}-${{ github.run_attempt }} has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/sign-release-binaries.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.assemble.Upload signed macOS wheels",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L266. The upload of signed-wheels-macos-${{ github.run_id }}-${{ github.run_attempt }} has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/sign-release-binaries.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.assemble.Upload signed Windows wheels",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L275. The upload of signed-wheels-windows-${{ github.run_id }}-${{ github.run_attempt }} has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/sign-release-binaries.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.assemble.Upload PyPI distributions",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L284. The upload of release-pypi-${{ github.run_id }}-${{ github.run_attempt }} has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/sign-release-binaries.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.assemble.Upload signed GitHub release archives",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L293. The upload of signed-github-archives-${{ github.run_id }}-${{ github.run_attempt }} has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/ty-ecosystem-analyzer.yaml",
+      "rule_id": "CCG004",
+      "location": "jobs.build-ty.Upload base ty binary",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L112. The upload of ty-build-base has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/ty-ecosystem-analyzer.yaml",
+      "rule_id": "CCG004",
+      "location": "jobs.build-ty.Upload PR ty binary, flaky project list, config, and constraints",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L122. The upload of ty-build-pr has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/ty-ecosystem-analyzer.yaml",
+      "rule_id": "CCG004",
+      "location": "jobs.build-ty.Upload ecosystem-analyzer dependency metadata",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L134. The upload of ty-build-dependencies has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/ty-ecosystem-analyzer.yaml",
+      "rule_id": "CCG004",
+      "location": "jobs.analyze-shards.Upload diagnostics",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L195. The upload of diagnostics-shard-${{ matrix.shard }} has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/ty-ecosystem-analyzer.yaml",
+      "rule_id": "CCG004",
+      "location": "jobs.generate-report.Upload full report",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L285. The upload of full-report has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/ty-ecosystem-analyzer.yaml",
+      "rule_id": "CCG004",
+      "location": "jobs.generate-report.Upload comment",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L291. The upload of comment.md has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/typing_conformance.yaml",
+      "rule_id": "CCG004",
+      "location": "jobs.typing_conformance.Upload diff",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L121. The upload of typing_conformance_diagnostics_diff has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "junegunn__fzf/.github/workflows/release.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.release.step #7",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L81. The upload of windows-binaries has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "junegunn__fzf/.github/workflows/release.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.msi.step #6",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L131. The upload of windows-msi has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/test.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.test.Store coverage files",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L160. The upload of coverage-data-${{ runner.os }}-${{ matrix.python-version }}-${{ matrix.deprecated-tests }} has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/test.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.coverage-combine.Store coverage HTML",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L319. The upload of coverage-html has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/test.yml",
+      "rule_id": "CCG004",
+      "location": "jobs.coverage-combine.Store coverage summary",
+      "ground_truth": "TP",
+      "pattern": "artifact_default_retention",
+      "rationale": "L327. The upload of coverage-summary has no with.retention-days override. Retention policy is external.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/build-binaries.yml",
+      "rule_id": "CCG007",
+      "location": "jobs (sdist, macos-x86_64, macos-aarch64, windows, linux, linux-aarch64, linux-cross, musllinux, musllinux-cross)",
+      "ground_truth": "UNCERTAIN",
+      "pattern": "local_distribution_smoke_tests",
+      "rationale": "L42. Ruff explicitly disables caches and smoke-tests newly built wheels and source archives with --force-reinstall. Reusing downloaded dependencies may not benefit these checks.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/ci.yaml",
+      "rule_id": "CCG008",
+      "location": "jobs.publish-ecosystem-report.uses",
+      "ground_truth": "TN",
+      "pattern": "same_repository_reusable",
+      "rationale": "L920. astral-sh/ruff calls its own publish-pull-request-report.yml at main. The reference can move, but it is not third-party code. The pinned repository identity now excludes this internal call.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/ci.yaml",
+      "rule_id": "CCG008",
+      "location": "jobs.notify-ty-fuzz.uses",
+      "ground_truth": "TN",
+      "pattern": "same_repository_reusable",
+      "rationale": "L1065. astral-sh/ruff calls its own publish-pull-request-report.yml at main. The reference can move, but it is not third-party code. The pinned repository identity now excludes this internal call.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/ci.yaml",
+      "rule_id": "CCG008",
+      "location": "jobs.publish-ty-fuzz-report.uses",
+      "ground_truth": "TN",
+      "pattern": "same_repository_reusable",
+      "rationale": "L1134. astral-sh/ruff calls its own publish-pull-request-report.yml at main. The reference can move, but it is not third-party code. The pinned repository identity now excludes this internal call.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/memory_report.yaml",
+      "rule_id": "CCG008",
+      "location": "jobs.publish-report.uses",
+      "ground_truth": "TN",
+      "pattern": "same_repository_reusable",
+      "rationale": "L140. astral-sh/ruff calls its own publish-pull-request-report.yml at main. The reference can move, but it is not third-party code. The pinned repository identity now excludes this internal call.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/ty-ecosystem-analyzer.yaml",
+      "rule_id": "CCG008",
+      "location": "jobs.publish-report.uses",
+      "ground_truth": "TN",
+      "pattern": "same_repository_reusable",
+      "rationale": "L308. astral-sh/ruff calls its own publish-pull-request-report.yml at main. The reference can move, but it is not third-party code. The pinned repository identity now excludes this internal call.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "astral-sh__ruff/.github/workflows/typing_conformance.yaml",
+      "rule_id": "CCG008",
+      "location": "jobs.publish-report.uses",
+      "ground_truth": "TN",
+      "pattern": "same_repository_reusable",
+      "rationale": "L134. astral-sh/ruff calls its own publish-pull-request-report.yml at main. The reference can move, but it is not third-party code. The pinned repository identity now excludes this internal call.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "junegunn__fzf/.github/workflows/release.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.release.steps.5.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L65. goreleaser/goreleaser-action@v7 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/build-docs.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.changes.steps.1.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L24. dorny/paths-filter@v4.0.3 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/build-docs.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.langs.steps.2.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L54. astral-sh/setup-uv@v10.4.0 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/build-docs.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.build-docs.steps.3.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L91. astral-sh/setup-uv@v10.4.0 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/build-docs.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.docs-all-green.steps.0.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L126. re-actors/alls-green@v1.3.0 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/bump-pre-commit-hooks.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.bump-pre-commit-hooks.steps.3.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L31. astral-sh/setup-uv@v10.4.0 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/bump-pre-commit-hooks.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.bump-pre-commit-hooks.steps.5.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L41. tiangolo/pr-submit@0.0.1 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/coverage-status.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.report.steps.0.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L19. tiangolo/artifact-viewer@0.0.1 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/create-draft-release.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.create-draft-release.steps.3.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L34. astral-sh/setup-uv@v10.4.0 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/deploy-docs.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.deploy-docs.steps.3.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L33. astral-sh/setup-uv@v10.4.0 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/deploy-docs.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.deploy-docs.steps.8.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L64. cloudflare/wrangler-action@v4.1.3 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/detect-conflicts.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.main.steps.0.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L18. eps1lon/actions-label-merge-conflict@v3.1.0 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/issue-manager.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.issue-manager.steps.1.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L32. tiangolo/issue-manager@0.8.1 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/pre-commit.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.pre-commit.steps.4.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L46. astral-sh/setup-uv@v10.4.0 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/pre-commit.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.pre-commit.steps.8.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L69. tiangolo/pr-push@0.0.4 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/pre-commit.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.pre-commit.steps.10.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L85. pre-commit-ci/lite-action@v1.2.0 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/pre-commit.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.pre-commit-alls-green.steps.1.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L106. re-actors/alls-green@v1.3.0 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/prepare-release.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.prepare-release.steps.3.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L44. astral-sh/setup-uv@v10.4.0 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/prepare-release.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.prepare-release.steps.6.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L60. tiangolo/pr-submit@0.0.1 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/publish.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.publish.steps.3.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L30. astral-sh/setup-uv@v10.4.0 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/sponsors.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.job.steps.3.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L36. astral-sh/setup-uv@v10.4.0 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/sponsors.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.job.steps.5.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L47. mxschmitt/action-tmate@v3.24 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/sponsors.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.job.steps.6.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L53. tiangolo/pr-submit@0.0.1 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/test-redistribute.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.test-redistribute-alls-green.steps.0.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L60. re-actors/alls-green@v1.3.0 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/test.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.changes.steps.1.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L33. dorny/paths-filter@v4.0.3 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/test.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.test.steps.3.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L129. astral-sh/setup-uv@v10.4.0 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/test.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.benchmark.steps.3.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L191. astral-sh/setup-uv@v10.4.0 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/test.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.benchmark.steps.5.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L201. CodSpeedHQ/action@v5.8.0 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/test.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.benchmark.steps.6.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L206. CodSpeedHQ/action@v5.8.0 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/test.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.regression-test.steps.4.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L259. astral-sh/setup-uv@v10.4.0 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/test.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.coverage-combine.steps.3.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L298. astral-sh/setup-uv@v10.4.0 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/test.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.test-alls-green.steps.1.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L356. re-actors/alls-green@v1.3.0 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/topic-repos.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.topic-repos.steps.3.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L31. astral-sh/setup-uv@v10.4.0 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/topic-repos.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.topic-repos.steps.5.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L42. tiangolo/pr-submit@0.0.1 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/translate.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.langs.steps.2.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L56. astral-sh/setup-uv@v10.4.0 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/translate.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.translate.steps.3.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L98. astral-sh/setup-uv@v10.4.0 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/translate.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.translate.steps.5.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L108. mxschmitt/action-tmate@v3.24 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/translate.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.translate.steps.7.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L126. tiangolo/pr-submit@0.0.1 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/translate.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.translate.steps.9.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L139. tiangolo/pr-push@0.0.4 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "tiangolo__fastapi/.github/workflows/zizmor.yml",
+      "rule_id": "CCG008",
+      "location": "jobs.zizmor.steps.1.uses",
+      "ground_truth": "TP",
+      "pattern": "external_action_tag",
+      "rationale": "L25. zizmorcore/zizmor-action@v0.9.2 points to a version tag in a different repository. The YAML supplies no full commit SHA.",
+      "review": "v1-agent"
+    },
+    {
+      "workflow_id": "expressjs__express/.github/workflows/ci.yml",
+      "rule_id": "CCG009",
+      "location": "jobs.lint.steps.2.run",
+      "ground_truth": "TP",
+      "pattern": "project_install_without_explicit_lock",
+      "rationale": "L39. npm install --ignore-scripts --include=dev configures lifecycle scripts and dependency selection. Neither option enforces the lockfile.",
+      "review": "v2-agent"
+    },
+    {
+      "workflow_id": "expressjs__express/.github/workflows/ci.yml",
+      "rule_id": "CCG009",
+      "location": "jobs.test.steps.3.run",
+      "ground_truth": "TP",
+      "pattern": "project_install_without_explicit_lock",
+      "rationale": "L71. The test matrix sets the log level, then runs npm install without npm ci or explicit frozen resolution.",
+      "review": "v2-agent"
+    },
+    {
+      "workflow_id": "expressjs__express/.github/workflows/legacy.yml",
+      "rule_id": "CCG009",
+      "location": "jobs.test.steps.3.run",
+      "ground_truth": "TP",
+      "pattern": "project_install_without_explicit_lock",
+      "rationale": "L55. The Node 16/17 compatibility job invokes npm install after log setup. No lock enforcement appears in this command.",
+      "review": "v2-agent"
     }
   ]
 }

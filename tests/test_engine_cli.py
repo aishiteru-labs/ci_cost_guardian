@@ -54,7 +54,7 @@ def test_cli_json_e_fail_on(tmp_path: Path, capsys) -> None:
 
 
 def test_cli_caminho_inexistente(capsys) -> None:
-    exit_code = main(["/caminho/que/nao/existe/12345"])
+    exit_code = main(["--lang", "pt-BR", "/caminho/que/nao/existe/12345"])
     assert exit_code == 2
     captured = capsys.readouterr()
     assert "Erro:" in captured.err

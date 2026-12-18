@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 
+from ci_cost_guardian.i18n import tr
 from ci_cost_guardian.models import Finding, Job, JobContext, RepositoryContext, WorkflowContext
 
 
@@ -61,7 +62,14 @@ class CacheIntelligenceRule:
             uncached_ids = [j.job.id for j in uncached_jobs]
             first_line = uncached_jobs[0].job.line_number
 
-            cached_note = f" (já com cache em: {', '.join(cached_ids)})" if cached_ids else ""
+            cached_note = (
+                tr(
+                    f" (cache configured for {', '.join(cached_ids)})",
+                    f" (já com cache em: {', '.join(cached_ids)})",
+                )
+                if cached_ids
+                else ""
+            )
             findings.append(
                 Finding(
                     rule_id=self.rule_id,
@@ -72,19 +80,33 @@ class CacheIntelligenceRule:
                     location=f"jobs ({', '.join(uncached_ids)})",
                     line_number=first_line,
                     evidence=(
-                        f"{len(uncached_ids)} de {len(job_list)} job(s) com setup '{eco}' "
-                        f"estão sem cache: {', '.join(uncached_ids)}{cached_note}."
+                        tr(
+                            f"{len(uncached_ids)} of {len(job_list)} jobs using {eco} lack explicit caching: {', '.join(uncached_ids)}{cached_note}.",
+                            f"{len(uncached_ids)} de {len(job_list)} job(s) com setup '{eco}' "
+                            f"estão sem cache: {', '.join(uncached_ids)}{cached_note}.",
+                        )
                     ),
-                    title=(f"Setup repetido de '{eco}' sem cache em {len(uncached_ids)} job(s)"),
+                    title=(
+                        tr(
+                            f"Repeated {eco} setup without explicit caching ({len(uncached_ids)} affected)",
+                            f"Setup repetido de '{eco}' sem cache em {len(uncached_ids)} job(s)",
+                        )
+                    ),
                     explanation=(
-                        "Vários jobs independentes instalam dependências do mesmo ecossistema, "
-                        "mas os jobs apontados não possuem `actions/cache` nem cache nativo na "
-                        "action de setup."
+                        tr(
+                            "Multiple jobs use this ecosystem. The listed jobs have no recognized explicit cache configuration.",
+                            "Vários jobs independentes instalam dependências do mesmo ecossistema, "
+                            "mas os jobs apontados não possuem `actions/cache` nem cache nativo na "
+                            "action de setup.",
+                        )
                     ),
                     suggestion=(
-                        f"Habilite cache nativo na action de setup de '{eco}' ou configure "
-                        f"`actions/cache` especificamente nos jobs {', '.join(uncached_ids)} "
-                        "(mantendo os jobs separados para preservar paralelismo e isolamento)."
+                        tr(
+                            f"Enable native {eco} caching or configure `actions/cache` for {', '.join(uncached_ids)}. Keep jobs separate for isolation and parallelism.",
+                            f"Habilite cache nativo na action de setup de '{eco}' ou configure "
+                            f"`actions/cache` especificamente nos jobs {', '.join(uncached_ids)} "
+                            "(mantendo os jobs separados para preservar paralelismo e isolamento).",
+                        )
                     ),
                 )
             )

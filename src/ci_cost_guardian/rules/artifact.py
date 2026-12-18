@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ci_cost_guardian.i18n import tr
 from ci_cost_guardian.models import Finding, Workflow
 
 
@@ -39,15 +40,27 @@ class ArtifactRetentionRule:
                         file_path=workflow.file_path,
                         location=f"jobs.{job.id}.{step_label}",
                         line_number=step.line_number or job.line_number,
-                        evidence=f"uses: {step.uses} sem `with.retention-days`",
-                        title="Artifact sem retenção explícita (`retention-days`)",
+                        evidence=tr(
+                            f"uses: {step.uses} without `with.retention-days`",
+                            f"uses: {step.uses} sem `with.retention-days`",
+                        ),
+                        title=tr(
+                            "Artifact has no explicit retention period",
+                            "Artifact sem retenção explícita (`retention-days`)",
+                        ),
                         explanation=(
-                            "Este artefato não define uma retenção própria; a política global do "
-                            "repositório ou organização (90 dias por padrão, se não alterada) determinará o prazo."
+                            tr(
+                                "The repository or organization policy determines how long the artifact is kept.",
+                                "Este artefato não define uma retenção própria; a política global do "
+                                "repositório ou organização (90 dias por padrão, se não alterada) determinará o prazo.",
+                            )
                         ),
                         suggestion=(
-                            "Se o artefato for temporário (ex.: relatório de teste ou build intermediário), "
-                            "considere definir `retention-days: 7` (ou menor) em `with:`."
+                            tr(
+                                "For short-lived reports or intermediate builds, consider adding `retention-days: 7` under `with`.",
+                                "Se o artefato for temporário (ex.: relatório de teste ou build intermediário), "
+                                "considere definir `retention-days: 7` (ou menor) em `with:`.",
+                            )
                         ),
                     )
                 )

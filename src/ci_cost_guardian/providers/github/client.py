@@ -12,6 +12,8 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from ci_cost_guardian.i18n import tr
+
 from ..base import (
     FetchMetadata,
     ProviderAuthError,
@@ -33,7 +35,7 @@ def identifier(value):
         or not re.fullmatch(r"[A-Za-z0-9_.-]{1,128}", value)
         or value in {".", ".."}
     ):
-        raise ValueError("Identificador GitHub inválido.")
+        raise ValueError(tr("Invalid GitHub identifier.", "Identificador GitHub inválido."))
     return value
 
 
@@ -45,7 +47,7 @@ def _int(value):
 
 
 def _invalid_constant(value):
-    raise ValueError("Número JSON inválido.")
+    raise ValueError(tr("Invalid JSON number.", "Número JSON inválido."))
 
 
 def _limits(headers):
@@ -80,9 +82,11 @@ class Client:
 
     def get(self, path, params):
         if not path.startswith("/") or path.startswith("//"):
-            raise ValueError("Caminho inválido.")
+            raise ValueError(tr("Invalid path.", "Caminho inválido."))
         if not self._token or not re.fullmatch("[!-~]+", self._token):
-            raise ProviderAuthError("GITHUB_TOKEN ausente ou inválido.")
+            raise ProviderAuthError(
+                tr("GITHUB_TOKEN is missing or invalid.", "GITHUB_TOKEN ausente ou inválido.")
+            )
         req = Request(
             "https://api.github.com" + path + "?" + urlencode(params),
             headers={
@@ -95,10 +99,16 @@ class Client:
         for attempt in range(2):
             if self.blocked:
                 raise ProviderRateLimitError(
-                    "Coleta suspensa por limite de requisições.", self.blocked
+                    tr(
+                        "Collection paused due to rate limiting.",
+                        "Coleta suspensa por limite de requisições.",
+                    ),
+                    self.blocked,
                 )
             if self.remaining_requests <= 0:
-                raise ProviderUnavailableError("Orçamento de requisições esgotado.")
+                raise ProviderUnavailableError(
+                    tr("Request budget exhausted.", "Orçamento de requisições esgotado.")
+                )
             self.remaining_requests -= 1
             try:
                 with self._open(req, timeout=self.timeout) as response:
@@ -112,7 +122,9 @@ class Client:
                 if not attempt:
                     sleep(0.2)
                     continue
-                raise ProviderUnavailableError("Falha de transporte GitHub.") from None
+                raise ProviderUnavailableError(
+                    tr("GitHub transport error.", "Falha de transporte GitHub.")
+                ) from None
             headers = {k.lower(): v for k, v in headers.items()}
             self.limit = _limits(headers)
             delay = self.limit.retry_after_seconds
@@ -125,24 +137,43 @@ class Client:
                 )
                 self.blocked = max(delay or 0, wait, 1) if delay is not None or wait > 0 else 60
             if status == 401:
-                raise ProviderAuthError("HTTP 401. Credencial rejeitada.")
+                raise ProviderAuthError(
+                    tr("HTTP 401. Credentials rejected.", "HTTP 401. Credencial rejeitada.")
+                )
             if status != 200 and self.blocked:
-                raise ProviderRateLimitError(f"HTTP {status}. Coleta interrompida.", self.blocked)
+                raise ProviderRateLimitError(
+                    tr(
+                        f"HTTP {status}. Collection stopped.",
+                        f"HTTP {status}. Coleta interrompida.",
+                    ),
+                    self.blocked,
+                )
             if status == 403:
-                raise ProviderPermissionError("HTTP 403. Sem permissão.")
+                raise ProviderPermissionError(
+                    tr("HTTP 403. Permission denied.", "HTTP 403. Sem permissão.")
+                )
             if status >= 500 and not attempt:
                 sleep(0.2)
                 continue
             if status != 200:
-                raise ProviderUnavailableError(f"HTTP {status}. Recurso indisponível.")
+                raise ProviderUnavailableError(
+                    tr(
+                        f"HTTP {status}. Resource unavailable.",
+                        f"HTTP {status}. Recurso indisponível.",
+                    )
+                )
             if len(body) > 16 * 1024 * 1024:
-                raise ProviderUnavailableError("Resposta excedeu 16 MiB.")
+                raise ProviderUnavailableError(
+                    tr("Response exceeded 16 MiB.", "Resposta excedeu 16 MiB.")
+                )
             try:
                 obj = json.loads(body, parse_float=Decimal, parse_constant=_invalid_constant)
                 if not isinstance(obj, dict):
                     raise TypeError
             except (ValueError, TypeError, RecursionError, ArithmeticError):
-                raise ProviderUnavailableError("Resposta JSON inválida.") from None
+                raise ProviderUnavailableError(
+                    tr("Invalid JSON response.", "Resposta JSON inválida.")
+                ) from None
             return obj, 'rel="next"' in headers.get("link", "")
 
 
@@ -161,7 +192,9 @@ class Collection:
 
     def rows(self, path, key, cap, **params):
         if not 1 <= cap <= 100:
-            raise ValueError("max_pages fora de 1..100.")
+            raise ValueError(
+                tr("max_pages must be between 1 and 100.", "max_pages fora de 1..100.")
+            )
         seen = 0
         for page in range(1, cap + 1):
             query = (
@@ -172,7 +205,9 @@ class Collection:
             obj, more = self.get(path, **query)
             rows = obj.get(key)
             if not isinstance(rows, list):
-                raise ProviderUnavailableError(f"Resposta sem lista {key}.")
+                raise ProviderUnavailableError(
+                    tr(f"Missing list in response: {key}.", f"Resposta sem lista {key}.")
+                )
             seen += len(rows)
             count = _int(obj.get("total_count"))
             more = more or (count is not None and seen < count)

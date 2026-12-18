@@ -81,7 +81,7 @@ def test_no_results_and_partial_parse(tmp_path, sample):
 def test_legacy_reporters_unchanged(sample, mode, capsys):
     report = analyze_path(sample)
     expected = (format_text_report if mode == "text" else format_json_report)(report)
-    assert main([str(sample), "--format", mode]) == 0
+    assert main(["--lang", "pt-BR", str(sample), "--format", mode]) == 0
     assert capsys.readouterr().out == expected + "\n"
 
 

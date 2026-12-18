@@ -9,7 +9,12 @@ from decimal import Decimal
 from types import MappingProxyType
 from typing import Literal, Protocol, runtime_checkable
 
-from ci_cost_guardian.cost_models import BillingStatus, TimePeriod, ensure_utc_datetime
+from ci_cost_guardian.cost_models import (
+    BillingStatus,
+    TimePeriod,
+    ensure_utc_datetime,
+    validate_decimal,
+)
 from ci_cost_guardian.models import freeze_value
 
 
@@ -48,9 +53,7 @@ class RateLimitInfo:
 
     def __post_init__(self) -> None:
         if self.reset_at is not None:
-            object.__setattr__(
-                self, "reset_at", ensure_utc_datetime(self.reset_at, "reset_at")
-            )
+            object.__setattr__(self, "reset_at", ensure_utc_datetime(self.reset_at, "reset_at"))
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,9 +91,7 @@ class RawWorkflowRun:
     html_url: str | None = None
 
     def __post_init__(self) -> None:
-        object.__setattr__(
-            self, "created_at", ensure_utc_datetime(self.created_at, "created_at")
-        )
+        object.__setattr__(self, "created_at", ensure_utc_datetime(self.created_at, "created_at"))
         if self.run_started_at is not None:
             object.__setattr__(
                 self,
@@ -142,9 +143,7 @@ class RawRunTiming:
     billable_ms_by_os: Mapping[str, int] = field(default_factory=lambda: MappingProxyType({}))
 
     def __post_init__(self) -> None:
-        object.__setattr__(
-            self, "billable_ms_by_os", freeze_value(dict(self.billable_ms_by_os))
-        )
+        object.__setattr__(self, "billable_ms_by_os", freeze_value(dict(self.billable_ms_by_os)))
 
 
 @dataclass(frozen=True, slots=True)
@@ -162,6 +161,11 @@ class RawBillingUsageItem:
     net_amount: Decimal | None = None
     organization_name: str | None = None
     repository_name: str | None = None
+
+    def __post_init__(self) -> None:
+        """Require exact nonnegative API quantities and amounts."""
+        for key in ("quantity", "price_per_unit", "gross_amount", "discount_amount", "net_amount"):
+            validate_decimal(getattr(self, key), key)
 
 
 @dataclass(frozen=True, slots=True)

@@ -135,3 +135,26 @@ def test_action_invalid_options_leave_no_report(tmp_path, options):
     result = run_action(tmp_path, **options)
     assert result.returncode == 2
     assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("threshold,code", [("none", 0), ("medium", 1)])
+def test_action_html(tmp_path, threshold, code):
+    sentinel = tmp_path / "existing"
+    sentinel.write_text("safe")
+    report = tmp_path / "ci-cost-guardian.html"
+    report.symlink_to(sentinel)
+    result = run_action(
+        tmp_path, target=str(EXPRESS), format="html", token=TOKEN, **{"fail-on": threshold}
+    )
+    assert result.returncode == code, result.stderr
+    assert not report.is_symlink() and sentinel.read_text() == "safe"
+    assert (tmp_path / "output").read_text() == "html-file=ci-cost-guardian.html\n"
+    assert report.read_text().startswith("<!doctype html>")
+    assert ACTION["outputs"]["html-file"]["value"] == "${{ steps.analyze.outputs.html-file }}"
+    assert TOKEN not in report.read_text()
+
+
+def test_action_rejects_unsafe_targets(tmp_path):
+    for inputs in ({"target": "../"}, {"format": "html", "with-usage": "true"}):
+        assert run_action(tmp_path, token=TOKEN, **inputs).returncode == 2
+    assert not list(tmp_path.iterdir())

@@ -11,6 +11,7 @@ from ci_cost_guardian.cost_models import (
     RunnerUsageBreakdown,
     TimePeriod,
 )
+from ci_cost_guardian.i18n import tr
 from ci_cost_guardian.providers.base import UsageFetchResult
 
 
@@ -153,9 +154,18 @@ class GitHubUsageAnalyzer:
             missing_data=tuple(sorted(missing)),
             source_refs=data.metadata.endpoints_called,
             limitations=(
-                "Janela [início, fim) por início de tentativa e job. Duração integral do job.",
-                "Tempo de parede somado por tentativa, do primeiro início ao último fim medido.",
-                "Timing por run é diagnóstico e não é somado aos jobs. Reruns de runs criadas antes da janela podem faltar.",
+                tr(
+                    "Attempts and jobs are selected by start time in [start, end). Full job durations are counted.",
+                    "Janela [início, fim) por início de tentativa e job. Duração integral do job.",
+                ),
+                tr(
+                    "Wall time is summed per attempt from first start to last measured finish.",
+                    "Tempo de parede somado por tentativa, do primeiro início ao último fim medido.",
+                ),
+                tr(
+                    "Run timing is diagnostic only. Retries of runs created before the window can be missing.",
+                    "Timing por run é diagnóstico e não é somado aos jobs. Reruns de runs criadas antes da janela podem faltar.",
+                ),
             ),
             metadata={
                 "jobs": records,

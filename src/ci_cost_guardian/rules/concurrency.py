@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ci_cost_guardian.i18n import tr
 from ci_cost_guardian.models import ConcurrencyConfig, Finding, Workflow
 
 PR_EVENTS = {"pull_request", "pull_request_target"}
@@ -51,6 +52,13 @@ class ConcurrencyRule:
                 )
             return findings
 
+        # A release on "closed" or a label event is not superseded by a new commit.
+        if all(
+            workflow.triggers[event].types and "synchronize" not in workflow.triggers[event].types
+            for event in pr_triggers
+        ):
+            return []
+
         return [
             Finding(
                 rule_id=self.rule_id,
@@ -60,18 +68,30 @@ class ConcurrencyRule:
                 file_path=workflow.file_path,
                 location=workflow.name or "workflow",
                 line_number=trigger_line,
-                evidence=f"on: {', '.join(pr_triggers)} sem bloco `concurrency`",
-                title="Workflow de Pull Request sem `concurrency` configurada",
+                evidence=tr(
+                    f"on: {', '.join(pr_triggers)} without a `concurrency` block",
+                    f"on: {', '.join(pr_triggers)} sem bloco `concurrency`",
+                ),
+                title=tr(
+                    "Pull request workflow has no concurrency group",
+                    "Workflow de Pull Request sem `concurrency` configurada",
+                ),
                 explanation=(
-                    "A ausência de `concurrency` é verificável no YAML, mas não é necessariamente "
-                    "um erro: algumas equipes preferem executar todos os commits até o fim. "
-                    "Caso haja muitos pushes seguidos, execuções antigas continuarão rodando."
+                    tr(
+                        "Successive pushes can leave old runs active. Some teams intentionally test every commit.",
+                        "A ausência de `concurrency` é verificável no YAML, mas não é necessariamente "
+                        "um erro: algumas equipes preferem executar todos os commits até o fim. "
+                        "Caso haja muitos pushes seguidos, execuções antigas continuarão rodando.",
+                    )
                 ),
                 suggestion=(
-                    "Se desejar cancelar execuções anteriores do mesmo PR ao receber novos commits:\n"
-                    "concurrency:\n"
-                    "  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}\n"
-                    "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}"
+                    tr(
+                        "To cancel earlier runs of the same pull request, consider this configuration.\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}\n  cancel-in-progress: ${{ github.event_name == 'pull_request' }}",
+                        "Se desejar cancelar execuções anteriores do mesmo PR ao receber novos commits:\n"
+                        "concurrency:\n"
+                        "  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}\n"
+                        "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}",
+                    )
                 ),
             )
         ]
@@ -99,13 +119,22 @@ class ConcurrencyRule:
                         location=location,
                         line_number=line,
                         evidence=f"concurrency.cancel-in-progress = {conc.cancel_in_progress!r}",
-                        title="Expressão dinâmica em `cancel-in-progress` (inconclusivo)",
+                        title=tr(
+                            "Dynamic cancellation condition (inconclusive)",
+                            "Expressão dinâmica em `cancel-in-progress` (inconclusivo)",
+                        ),
                         explanation=(
-                            "O analisador não avalia expressões em tempo de execução. "
-                            "Expressões que cancelam apenas em `pull_request` costumam ser boas práticas."
+                            tr(
+                                "Static analysis cannot evaluate this expression. Canceling only pull request runs may be intentional.",
+                                "O analisador não avalia expressões em tempo de execução. "
+                                "Expressões que cancelam apenas em `pull_request` costumam ser boas práticas.",
+                            )
                         ),
                         suggestion=(
-                            "Confirme se a expressão habilita cancelamento apenas em eventos de PR."
+                            tr(
+                                "Check which events enable cancellation.",
+                                "Confirme se a expressão habilita cancelamento apenas em eventos de PR.",
+                            )
                         ),
                     )
                 )
@@ -120,15 +149,24 @@ class ConcurrencyRule:
                         location=location,
                         line_number=line,
                         evidence=f"concurrency.cancel-in-progress = {conc.cancel_in_progress!r}",
-                        title="`concurrency` configurada sem `cancel-in-progress: true`",
+                        title=tr(
+                            "Concurrency group without `cancel-in-progress: true`",
+                            "`concurrency` configurada sem `cancel-in-progress: true`",
+                        ),
                         explanation=(
-                            "Configuração verificável: o bloco `concurrency` apenas enfileira "
-                            "execuções quando `cancel-in-progress` está ausente ou `false`. Isso pode "
-                            "ser intencional para não interromper jobs em andamento."
+                            tr(
+                                "When cancellation is false or absent, new runs can wait for active work to finish. This may be intentional.",
+                                "Configuração verificável: o bloco `concurrency` apenas enfileira "
+                                "execuções quando `cancel-in-progress` está ausente ou `false`. Isso pode "
+                                "ser intencional para não interromper jobs em andamento.",
+                            )
                         ),
                         suggestion=(
-                            "Se a intenção for descartar execuções obsoletas de PR, defina "
-                            "`cancel-in-progress: ${{ github.event_name == 'pull_request' }}`."
+                            tr(
+                                "To stop obsolete pull request runs, consider `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`.",
+                                "Se a intenção for descartar execuções obsoletas de PR, defina "
+                                "`cancel-in-progress: ${{ github.event_name == 'pull_request' }}`.",
+                            )
                         ),
                     )
                 )
@@ -149,21 +187,39 @@ class ConcurrencyRule:
                         line_number=line,
                         evidence=f"concurrency.group = {conc.group!r}",
                         title=(
-                            "`concurrency.group` estático com cancelamento ativo (conflito entre PRs)"
+                            tr(
+                                "Static concurrency group can cancel unrelated pull requests",
+                                "`concurrency.group` estático com cancelamento ativo (conflito entre PRs)",
+                            )
                             if cancels_others
-                            else "`concurrency.group` estático sem escopo de PR/branch"
+                            else tr(
+                                "Static concurrency group shared across pull requests",
+                                "`concurrency.group` estático sem escopo de PR/branch",
+                            )
                         ),
                         explanation=(
-                            "Um `group` sem expressão dinâmica coloca PRs diferentes no mesmo grupo. "
+                            tr(
+                                "Different pull requests share this group. ",
+                                "Um `group` sem expressão dinâmica coloca PRs diferentes no mesmo grupo. ",
+                            )
                             + (
-                                "Com `cancel-in-progress: true`, um PR novo cancela execuções de outro PR."
+                                tr(
+                                    "A new run can cancel a different pull request's run.",
+                                    "Com `cancel-in-progress: true`, um PR novo cancela execuções de outro PR.",
+                                )
                                 if cancels_others
-                                else "Isso serializa execuções de PRs distintos na mesma fila."
+                                else tr(
+                                    "Unrelated runs can queue behind one another.",
+                                    "Isso serializa execuções de PRs distintos na mesma fila.",
+                                )
                             )
                         ),
                         suggestion=(
-                            "Isole por workflow e PR/branch: "
-                            "`${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}`."
+                            tr(
+                                "Scope the group by workflow and pull request or branch using `${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}`.",
+                                "Isole por workflow e PR/branch: "
+                                "`${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}`.",
+                            )
                         ),
                     )
                 )
@@ -178,12 +234,21 @@ class ConcurrencyRule:
                         location=location,
                         line_number=line,
                         evidence=f"concurrency.group = {conc.group!r}",
-                        title="Expressão de `concurrency.group` potencialmente ampla",
-                        explanation=(
-                            "A expressão usa `${{ ... }}`, mas não referencia tokens comuns de "
-                            "PR/branch (`github.ref`, `github.head_ref`, `pull_request.number`)."
+                        title=tr(
+                            "Potentially broad concurrency group",
+                            "Expressão de `concurrency.group` potencialmente ampla",
                         ),
-                        suggestion="Confirme se o `group` isola corretamente execuções de PRs distintos.",
+                        explanation=(
+                            tr(
+                                "The expression lacks common branch and pull request identifiers such as `github.ref`, `github.head_ref` or `pull_request.number`.",
+                                "A expressão usa `${{ ... }}`, mas não referencia tokens comuns de "
+                                "PR/branch (`github.ref`, `github.head_ref`, `pull_request.number`).",
+                            )
+                        ),
+                        suggestion=tr(
+                            "Check whether the group separates unrelated pull requests.",
+                            "Confirme se o `group` isola corretamente execuções de PRs distintos.",
+                        ),
                     )
                 )
 

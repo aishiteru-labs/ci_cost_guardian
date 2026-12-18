@@ -33,6 +33,9 @@ def main() -> int:
     if anti_patterns_dir.is_dir():
         targets.append(anti_patterns_dir)
 
+    repositories = {
+        entry["repo"].replace("/", "__"): entry["repo"] for entry in lock_data["repositories"]
+    }
     start = time.perf_counter()
     workflows_scanned = 0
     parse_errors = 0
@@ -41,12 +44,14 @@ def main() -> int:
     for target in targets:
         if not target.is_dir():
             continue
-        report = analyze_path(target)
+        report = analyze_path(target, repository=repositories.get(target.name))
         workflows_scanned += report.workflows_scanned
         parse_errors += len(report.errors)
         for finding in report.findings:
             wf_id = _normalize_workflow_id(finding.file_path, bench_root)
             key = (wf_id, finding.rule_id, finding.location)
+            if key in detected:
+                raise ValueError(f"Duplicate finding key: {key}")
             detected[key] = {
                 "severity": finding.severity,
                 "confidence": finding.confidence,
@@ -78,8 +83,10 @@ def main() -> int:
                 fp_by_pattern[item["pattern"]] += 1
             else:
                 counts_by_rule[rule_id]["TN"] += 1
-        elif gt == "UNCERTAIN" and is_hit:
+        elif gt == "UNCERTAIN":
             counts_by_rule[rule_id]["UNCERTAIN"] += 1
+            if not is_hit:
+                counts_by_rule[rule_id]["NOT_EMITTED"] += 1
 
     unlabeled_by_rule = Counter(k[1] for k in detected if k not in matched_keys)
 
@@ -87,6 +94,7 @@ def main() -> int:
     print(f"Pinned repos in corpus.lock.json: {len(lock_data['repositories'])}")
     print(f"Workflows scanned (corpus + anti-patterns): {workflows_scanned}")
     print(f"Parse errors: {parse_errors}")
+    print(f"Findings: {len(detected)} | Labeled cases: {len(labels_data)}")
     print(f"Latency: {elapsed_ms:.1f} ms")
     print()
     print("Metrics by rule (labeled subset only):")
@@ -95,9 +103,10 @@ def main() -> int:
         tp, fp, fn, tn, unc = c["TP"], c["FP"], c["FN"], c["TN"], c["UNCERTAIN"]
         denom = tp + fp
         prec = f"{(tp / denom) * 100:.1f}%" if denom > 0 else "N/A"
-        print(
-            f"  {rule_id}: TP={tp} FP={fp} FN={fn} TN={tn} UNCERTAIN={unc} | Precision={prec}"
-        )
+        print(f"  {rule_id}: TP={tp} FP={fp} FN={fn} TN={tn} UNCERTAIN={unc} | Precision={prec}")
+
+    suppressed = sum(c["NOT_EMITTED"] for c in counts_by_rule.values())
+    print(f"Uncertain cases without an emitted finding: {suppressed}")
 
     if fp_by_pattern:
         print("\nFalse Positives by pattern:")
@@ -105,6 +114,7 @@ def main() -> int:
             print(f"  {pat}: {count}")
 
     print("\nUnlabeled findings (not auto-counted as TP):")
+    print(f"  Total: {sum(unlabeled_by_rule.values())}")
     for rule_id, count in sorted(unlabeled_by_rule.items()):
         print(f"  {rule_id}: {count}")
 

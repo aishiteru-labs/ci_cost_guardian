@@ -56,7 +56,7 @@ def test_plain_output(monkeypatch, tty, env, flags):
     terminal = _terminal(monkeypatch, tty)
     for name, value in env.items():
         monkeypatch.setenv(name, value)
-    assert main([EXPRESS, *flags]) == 0
+    assert main(["--lang", "pt-BR", EXPRESS, *flags]) == 0
     out = terminal.getvalue()
     assert "\x1b" not in out
     assert "CCG006" in out and "somente leitura" in out
@@ -71,7 +71,7 @@ def test_color_only_changes_presentation(monkeypatch):
     assert "\x1b[38;5;222mMEDIUM\x1b[0m" in colored
     assert ANSI.sub("", colored) == plain
     assert plain.index("CCG006") < plain.index("CCG003")
-    assert "medium 1" in plain and "safe 4" in plain and "moderate 1" in plain
+    assert "medium 1" in plain and "safe 6" in plain and "moderate 1" in plain
     assert f"{EXPRESS}:47" in plain
     for n, line in enumerate(Path(EXPRESS).read_text(encoding="utf-8").splitlines()[46:49], 47):
         assert f"{n} │{line}" in plain
@@ -115,6 +115,8 @@ def test_usage_respects_color_policy_and_payment_boundary(monkeypatch, flags):
         main(
             [
                 EXPRESS,
+                "--lang",
+                "pt-BR",
                 "--with-usage",
                 "--repo",
                 "a/b",

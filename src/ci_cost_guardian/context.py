@@ -212,6 +212,17 @@ def _analyze_matrix(job: Job) -> MatrixProfile:
     combinations: list[dict[str, Any]] = []
     if base_keys:
         axes_values = [matrix[k] for k in base_keys]
+        size = 1
+        for axis in axes_values:
+            size *= len(axis)
+            if size * (len(base_keys) + len(include_raw or ()) + len(exclude_raw or ())) > 200_000:
+                return MatrixProfile(
+                    is_matrix=True,
+                    is_dynamic=True,
+                    effective_combinations=None,
+                    fail_fast=job.strategy_fail_fast,
+                    dynamic_reason="matrix expansion limit",
+                )
         for combo in product(*axes_values):
             combinations.append(dict(zip(base_keys, combo, strict=True)))
 
@@ -219,9 +230,7 @@ def _analyze_matrix(job: Job) -> MatrixProfile:
         filtered: list[dict[str, Any]] = []
         for combo in combinations:
             excluded = any(
-                isinstance(rule, dict)
-                and rule
-                and all(combo.get(k) == v for k, v in rule.items())
+                isinstance(rule, dict) and rule and all(combo.get(k) == v for k, v in rule.items())
                 for rule in exclude_raw
             )
             if not excluded:
@@ -317,8 +326,7 @@ def _detect_ecosystems_cache_and_path_filter(
             has_cache = True
 
         if any(uses_lower.startswith(p) for p in PATH_FILTER_ACTION_PREFIXES) or (
-            "git diff" in run_lower
-            and ("--name-only" in run_lower or "github_output" in run_lower)
+            "git diff" in run_lower and ("--name-only" in run_lower or "github_output" in run_lower)
         ):
             has_path_filter = True
 

@@ -10,6 +10,7 @@ from ci_cost_guardian.cost_models import (
     EstimatedCost,
     ObservedUsage,
 )
+from ci_cost_guardian.i18n import tr
 
 from .catalog import GITHUB_CATALOG, PricingCatalog, Rate, nonnegative
 
@@ -33,7 +34,9 @@ class CostCalculator:
         nonnegative(allowance_minutes)
         nonnegative(allowance_usd)
         if allowance_minutes and allowance_usd:
-            raise ValueError("Escolha uma única unidade de franquia.")
+            raise ValueError(
+                tr("Choose one allowance unit.", "Escolha uma única unidade de franquia.")
+            )
         nonnegative(credits)
         remaining = allowance_minutes
         total = Decimal(0)
@@ -89,8 +92,13 @@ class CostCalculator:
             self.catalog.version,
             tuple(sorted(missing)),
             assumptions=(
-                "Cenário público." if public else "Cenário privado a preço de lista.",
-                "Saldos informados para toda a janela. Sem renovação automática. Self-hosted excluído.",
+                tr("Public repository scenario.", "Cenário público.")
+                if public
+                else tr("Private repository at list prices.", "Cenário privado a preço de lista."),
+                tr(
+                    "Balances apply to the entire window without automatic resets. Self-hosted runners are excluded.",
+                    "Saldos informados para toda a janela. Sem renovação automática. Self-hosted excluído.",
+                ),
             ),
             source_refs=tuple(sorted(refs)),
             metadata={
@@ -125,29 +133,75 @@ def reconcile(
         reasons.append(CostDivergenceReason(code, description, direction))
 
     if not observed:
-        note("USAGE_UNAVAILABLE", "Histórico de execução indisponível.")
+        note(
+            "USAGE_UNAVAILABLE",
+            tr("Run history unavailable.", "Histórico de execução indisponível."),
+        )
     else:
         if observed.parallel_job_runs:
-            note("PARALLEL_JOBS", "Jobs simultâneos acumulam minutos individualmente.")
+            note(
+                "PARALLEL_JOBS",
+                tr(
+                    "Parallel jobs accumulate minutes separately.",
+                    "Jobs simultâneos acumulam minutos individualmente.",
+                ),
+            )
         if observed.total_job_seconds < observed.total_rounded_minutes * 60:
-            note("ROUNDING", "Frações arredondadas por job aumentam os minutos projetados.")
+            note(
+                "ROUNDING",
+                tr(
+                    "Rounding each job up increases projected minutes.",
+                    "Frações arredondadas por job aumentam os minutos projetados.",
+                ),
+            )
         if observed.cancelled_runs or any(r.cancelled_job_count for r in observed.by_runner):
-            note("CANCELLED", "O tempo executado antes do cancelamento entra no consumo.")
+            note(
+                "CANCELLED",
+                tr(
+                    "Time spent before cancellation counts toward usage.",
+                    "O tempo executado antes do cancelamento entra no consumo.",
+                ),
+            )
         if any(not r.is_billable_candidate for r in observed.by_runner):
-            note("RUNNERS", "Há runners próprios ou sem identificação de tarifa.")
+            note(
+                "RUNNERS",
+                tr(
+                    "Some runners are self-hosted or have no identified rate.",
+                    "Há runners próprios ou sem identificação de tarifa.",
+                ),
+            )
         if observed.evidence.missing_data:
-            note("PARTIAL_USAGE", "Histórico incompleto. Confira missing_data.")
+            note(
+                "PARTIAL_USAGE",
+                tr(
+                    "Incomplete history. See missing_data.",
+                    "Histórico incompleto. Confira missing_data.",
+                ),
+            )
     if not estimated or estimated.estimated_amount is None:
-        note("ESTIMATE_UNAVAILABLE", "Sem estimativa integral para esta janela.")
+        note(
+            "ESTIMATE_UNAVAILABLE",
+            tr(
+                "No complete estimate for this window.", "Sem estimativa integral para esta janela."
+            ),
+        )
     elif any(
         estimated.evidence.metadata.get(k)
         for k in ("credit_used", "allowance_used", "allowance_usd_used")
     ):
-        note("ALLOWANCE", "A projeção inclui franquia ou crédito informado.")
+        note(
+            "ALLOWANCE",
+            tr(
+                "The estimate includes the supplied allowance or credit.",
+                "A projeção inclui franquia ou crédito informado.",
+            ),
+        )
     if not billed or billed.status == "unavailable":
         note(
             "BILLING_UNAVAILABLE",
-            billed.unavailable_reason if billed else "Faturamento não solicitado.",
+            billed.unavailable_reason
+            if billed
+            else tr("Billing was not requested.", "Faturamento não solicitado."),
         )
     else:
         if (
@@ -155,11 +209,24 @@ def reconcile(
             or billed.credits_applied
             or billed.included_allowance_used_minutes
         ):
-            note("DISCOUNTS", "A API informa desconto, franquia ou crédito.", "decreases_billed")
+            note(
+                "DISCOUNTS",
+                tr(
+                    "The API reports a discount, allowance or credit.",
+                    "A API informa desconto, franquia ou crédito.",
+                ),
+                "decreases_billed",
+            )
         if billed.effective_paid_amount is None:
-            note("PAYMENT_UNKNOWN", "Valor efetivamente pago não informado.")
+            note(
+                "PAYMENT_UNKNOWN",
+                tr("Actual payment was not reported.", "Valor efetivamente pago não informado."),
+            )
         if billed.status != "available" or billed.net_amount is None:
-            note("PARTIAL_BILLING", "Dados de faturamento incompletos.")
+            note(
+                "PARTIAL_BILLING",
+                tr("Billing data is incomplete.", "Dados de faturamento incompletos."),
+            )
         elif (
             not observed
             or not estimated
@@ -171,7 +238,13 @@ def reconcile(
             or billed.currency != estimated.currency
             or not billed.provider == observed.provider == estimated.provider
         ):
-            note("SCOPE_MISMATCH", "Escopos, períodos ou moedas sem equivalência confirmada.")
+            note(
+                "SCOPE_MISMATCH",
+                tr(
+                    "Matching scopes, time windows or currencies could not be confirmed.",
+                    "Escopos, períodos ou moedas sem equivalência confirmada.",
+                ),
+            )
         elif estimated.estimated_amount is not None:
             items = billed.evidence.metadata.get("items", ())
             if items and estimated.estimated_minutes is not None:
@@ -179,7 +252,10 @@ def reconcile(
                 if reported != estimated.estimated_minutes:
                     note(
                         "MINUTE_DELTA",
-                        f"API registrou {reported} min e a projeção usou {estimated.estimated_minutes} min antes da franquia.",
+                        tr(
+                            f"The API reported {reported} min. The estimate used {estimated.estimated_minutes} min before allowances.",
+                            f"API registrou {reported} min e a projeção usou {estimated.estimated_minutes} min antes da franquia.",
+                        ),
                     )
             lines = estimated.evidence.metadata.get("lines", ())
             gross = sum(
@@ -189,13 +265,19 @@ def reconcile(
             if billed.gross_amount is not None and gross != billed.gross_amount:
                 note(
                     "GROSS_DELTA",
-                    f"Bruto de lista {gross} e bruto da API {billed.gross_amount} em {billed.currency}.",
+                    tr(
+                        f"List price {gross} and API gross amount {billed.gross_amount} in {billed.currency}.",
+                        f"Bruto de lista {gross} e bruto da API {billed.gross_amount} em {billed.currency}.",
+                    ),
                 )
             delta = billed.net_amount - estimated.estimated_amount
             if delta:
                 note(
                     "NET_DELTA",
-                    f"Líquido da API menos projeção em {billed.currency} = {delta}.",
+                    tr(
+                        f"API net minus estimate in {billed.currency} = {delta}.",
+                        f"Líquido da API menos projeção em {billed.currency} = {delta}.",
+                    ),
                     "increases_billed" if delta > 0 else "decreases_billed",
                 )
     sources = [x.evidence for x in (observed, estimated, billed) if x and x.evidence]

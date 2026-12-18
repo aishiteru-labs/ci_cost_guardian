@@ -4,14 +4,33 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ci-cost-guardian"
-version = "0.3.0"
-description = "Offline workflow analysis for GitHub, Gitea, and Forgejo Actions with opt-in GitHub usage and billing reports."
+version = "2.0.0"
+description = "Offline workflow analysis for GitHub, Gitea, Forgejo Actions, GitLab CI and CircleCI with opt-in GitHub usage and billing reports."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.11"
+keywords = [
+    "github-actions", "gitlab-ci", "circleci", "gitea-actions", "forgejo",
+    "ci-cd", "static-analysis", "linter", "sarif", "yaml", "finops",
+    "cost-optimization", "devops",
+]
+classifiers = [
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: Software Development :: Testing",
+]
 dependencies = [
     "PyYAML>=6.0.1",
 ]
+
+[project.urls]
+Homepage = "https://github.com/aishiteru-labs/ci_cost_guardian"
+Repository = "https://github.com/aishiteru-labs/ci_cost_guardian"
+Issues = "https://github.com/aishiteru-labs/ci_cost_guardian/issues"
+Changelog = "https://github.com/aishiteru-labs/ci_cost_guardian/blob/main/CHANGELOG.md"
 
 [project.scripts]
 ci-cost-guardian = "ci_cost_guardian.cli:main"
@@ -19,6 +38,7 @@ ci-cost-guardian = "ci_cost_guardian.cli:main"
 [project.optional-dependencies]
 dev = [
     "pytest>=8.0.0",
+    "jsonschema>=4.18",
     "ruff>=0.4.0",
 ]
 
@@ -29,3 +49,6 @@ testpaths = ["tests"]
 [tool.ruff]
 line-length = 100
 target-version = "py311"
+
+[tool.setuptools.package-data]
+ci_cost_guardian = ["data/*.yml", "data/EXPRESS-LICENSE.txt"]

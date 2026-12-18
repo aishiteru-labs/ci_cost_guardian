@@ -8,13 +8,17 @@ from collections.abc import Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
+from importlib.resources import as_file, files
 from time import perf_counter
 
 from ci_cost_guardian import __version__
 from ci_cost_guardian.analyzers.usage import GitHubUsageAnalyzer
-from ci_cost_guardian.cost_models import CostDivergenceReason, TimePeriod
+from ci_cost_guardian.cost_models import CostDivergenceReason, CostReconciliation, TimePeriod
 from ci_cost_guardian.engine import analyze_path
+from ci_cost_guardian.html_report import format_html_report
+from ci_cost_guardian.i18n import language, tr
 from ci_cost_guardian.models import Severity
+from ci_cost_guardian.patches import format_patches
 from ci_cost_guardian.pricing import CostCalculator, reconcile
 from ci_cost_guardian.providers.base import ProviderError, ProviderRateLimitError
 from ci_cost_guardian.providers.github import GitHubActionsProvider
@@ -37,106 +41,228 @@ SEVERITY_RANK: dict[Severity, int] = {
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Create the parser for the active display language."""
     parser = argparse.ArgumentParser(
         allow_abbrev=False,
         add_help=False,
         prog="ci-cost-guardian",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        usage="%(prog)s [alvo] [opções]",
+        usage=tr("%(prog)s [target|demo] [options]", "%(prog)s [alvo] [opções]"),
         description=(
-            "Analise workflows do GitHub, Gitea e Forgejo. Por padrão, a análise é local e somente leitura."
+            tr(
+                "Check GitHub, Gitea, Forgejo, GitLab CI and CircleCI workflows. Offline and read-only by default.",
+                "Analise workflows do GitHub, Gitea, Forgejo, GitLab CI e CircleCI. Por padrão, a análise é local e somente leitura.",
+            )
         ),
         epilog=(
-            "Exemplos\n"
-            "  ci-cost-guardian .\n"
-            "  ci-cost-guardian .github/workflows --verbose\n"
-            "  ci-cost-guardian . --format json | python3 -m json.tool\n\n"
-            "Documentação  https://github.com/aishiteru-labs/ci_cost_guardian#readme"
+            tr(
+                "Examples\n  ci-cost-guardian demo\n  ci-cost-guardian . --verbose\n  ci-cost-guardian . --format json | python3 -m json.tool\n\nDocumentation  https://github.com/aishiteru-labs/ci_cost_guardian#readme",
+                "Exemplos\n  ci-cost-guardian demo\n"
+                "  ci-cost-guardian .\n"
+                "  ci-cost-guardian .github/workflows --verbose\n"
+                "  ci-cost-guardian . --format json | python3 -m json.tool\n\n"
+                "Documentação  https://github.com/aishiteru-labs/ci_cost_guardian#readme",
+            )
         ),
     )
-    parser.add_argument("-h", "--help", action="help", help="Mostrar esta ajuda e sair.")
+    parser.add_argument(
+        "-h", "--help", action="help", help=tr("Show help and exit.", "Mostrar esta ajuda e sair.")
+    )
     parser.add_argument(
         "--version",
         action="version",
         version=f"%(prog)s {__version__}",
-        help="Mostrar a versão instalada e sair.",
+        help=tr("Show the installed version and exit.", "Mostrar a versão instalada e sair."),
     )
     parser.add_argument(
         "target",
-        metavar="alvo",
+        metavar=tr("target", "alvo"),
         nargs="?",
         default=".",
-        help="Arquivo YAML, pasta de workflows ou raiz do repositório (padrão: .).",
+        help=tr(
+            "YAML file, workflows directory, repository root (default .) or demo.",
+            "Arquivo YAML, pasta de workflows ou raiz do repositório (padrão: .).",
+        ),
+    )
+    parser.add_argument(
+        "--lang",
+        choices=("en", "pt-BR"),
+        default="en",
+        help=tr("Terminal language (default en).", "Idioma do terminal (padrão en)."),
+    )
+    parser.add_argument(
+        "--repository",
+        metavar="OWNER/REPO",
+        help=tr(
+            "Local checkout identity for reusable workflow calls (offline).",
+            "Identidade local para chamadas de workflows reutilizáveis (offline).",
+        ),
     )
     output = parser.add_mutually_exclusive_group()
     output.add_argument(
         "--format",
-        choices=("text", "json", "sarif"),
+        choices=("text", "json", "sarif", "html"),
         default="text",
-        help="Texto, JSON ou SARIF 2.1.0 para Code Scanning (somente análise estática).",
+        help=tr(
+            "Text, JSON, offline HTML or SARIF 2.1.0 for Code Scanning (static findings only).",
+            "Texto, JSON, HTML offline ou SARIF 2.1.0 para Code Scanning (somente análise estática).",
+        ),
+    )
+    output.add_argument(
+        "--patch",
+        dest="format",
+        action="store_const",
+        const="patch",
+        help=tr(
+            "Print safe YAML suggestions as unified diffs. Review before applying.",
+            "Exibe sugestões seguras em diff unificado. Revise antes de aplicar.",
+        ),
     )
     output.add_argument(
         "--plain",
         dest="format",
         action="store_const",
         const="plain",
-        help="Um achado por linha em TSV, sem cabeçalho ou cores.",
+        help=tr(
+            "One TSV row per finding without a header or colors.",
+            "Um achado por linha em TSV, sem cabeçalho ou cores.",
+        ),
     )
     parser.add_argument(
         "-v",
         "--verbose",
         action="store_true",
-        help="Mostrar evidências, premissas e validações de todos os achados em texto.",
+        help=tr(
+            "Show evidence, assumptions and validation steps for every finding.",
+            "Mostrar evidências, premissas e validações de todos os achados em texto.",
+        ),
     )
     parser.add_argument(
         "--fail-on",
         choices=("none", "info", "low", "medium", "high"),
         default="none",
-        help="Retorna código de saída 1 se houver achados com severidade >= ao limite escolhido.",
+        help=tr(
+            "Exit with status 1 at or above this severity.",
+            "Retorna código de saída 1 se houver achados com severidade >= ao limite escolhido.",
+        ),
     )
     parser.add_argument(
-        "--no-color", action="store_true", help="Desativar cores ANSI no relatório de texto."
+        "--no-color",
+        action="store_true",
+        help=tr(
+            "Disable ANSI colors in text output.", "Desativar cores ANSI no relatório de texto."
+        ),
     )
-    group = parser.add_argument_group("GitHub Actions (opcional, requer GITHUB_TOKEN)")
-    group.add_argument("--with-usage", action="store_true", help="Consultar histórico via HTTPS.")
-    group.add_argument("--repo", metavar="OWNER/REPO", help="Repositório remoto.")
-    group.add_argument("--since", help="Início inclusivo, data UTC ou ISO 8601 com fuso.")
-    group.add_argument("--until", help="Fim exclusivo, data UTC ou ISO 8601 com fuso.")
+    group = parser.add_argument_group(
+        tr(
+            "GitHub Actions (optional, requires GITHUB_TOKEN)",
+            "GitHub Actions (opcional, requer GITHUB_TOKEN)",
+        )
+    )
+    group.add_argument(
+        "--with-usage",
+        action="store_true",
+        help=tr("Fetch run history over HTTPS.", "Consultar histórico via HTTPS."),
+    )
+    group.add_argument(
+        "--repo", metavar="OWNER/REPO", help=tr("Remote repository.", "Repositório remoto.")
+    )
+    group.add_argument(
+        "--since",
+        help=tr(
+            "Inclusive start as a UTC date or ISO 8601 timestamp with offset.",
+            "Início inclusivo, data UTC ou ISO 8601 com fuso.",
+        ),
+    )
+    group.add_argument(
+        "--until",
+        help=tr(
+            "Exclusive end as a UTC date or ISO 8601 timestamp with offset.",
+            "Fim exclusivo, data UTC ou ISO 8601 com fuso.",
+        ),
+    )
     group.add_argument(
         "--billing-scope",
         choices=("organization", "user", "enterprise"),
-        help="Consultar Billing em dias completos UTC.",
+        help=tr("Query billing for whole UTC days.", "Consultar Billing em dias completos UTC."),
     )
-    group.add_argument("--billing-account", help="Conta de cobrança (obrigatória para enterprise).")
     group.add_argument(
-        "--max-pages", type=int, help="Páginas por listagem (padrão 10, máximo 100)."
+        "--billing-account",
+        help=tr(
+            "Billing account (required for enterprise).",
+            "Conta de cobrança (obrigatória para enterprise).",
+        ),
     )
-    group.add_argument("--public", action="store_true", help="Simular repositório público.")
+    group.add_argument(
+        "--max-pages",
+        type=int,
+        help=tr(
+            "Pages per list (default 10, maximum 100).",
+            "Páginas por listagem (padrão 10, máximo 100).",
+        ),
+    )
+    group.add_argument(
+        "--public",
+        action="store_true",
+        help=tr("Model a public repository.", "Simular repositório público."),
+    )
     allowance = group.add_mutually_exclusive_group()
     allowance.add_argument(
-        "--allowance-minutes", help="Simular franquia legada de minutos ponderados."
+        "--allowance-minutes",
+        help=tr(
+            "Apply a legacy weighted minute allowance.",
+            "Simular franquia legada de minutos ponderados.",
+        ),
     )
     allowance.add_argument(
-        "--allowance-usd", help="Franquia de computação em USD disponível para a janela."
+        "--allowance-usd",
+        help=tr(
+            "Compute allowance in USD for this window.",
+            "Franquia de computação em USD disponível para a janela.",
+        ),
     )
-    group.add_argument("--credits", help="Saldo de créditos em USD para a janela.")
+    group.add_argument(
+        "--credits",
+        help=tr(
+            "Credit balance in USD for this window.", "Saldo de créditos em USD para a janela."
+        ),
+    )
     return parser
 
 
-def _timestamp(value):
+def _timestamp(value: str) -> datetime:
+    """Interpret dates at midnight UTC and retain explicit offsets."""
     dt = datetime.fromisoformat(value)
     if len(value) == 10:
         return dt.replace(tzinfo=UTC)
     return dt
 
 
-def _validate(args):
+def _validate(args: argparse.Namespace) -> None:
+    """Reject incompatible output modes and invalid usage windows."""
+    if args.repository is not None:
+        if args.repository.count("/") != 1:
+            raise ValueError(tr("Expected --repository OWNER/REPO.", "Use --repository DONO/REPO."))
+        for part in args.repository.split("/"):
+            identifier(part)
     if args.verbose and args.format != "text":
-        raise ValueError("Use --verbose com --format text.")
-    if args.format == "plain" and args.with_usage:
-        raise ValueError("Use --format text ou --format json com --with-usage.")
+        raise ValueError(
+            tr("Use --verbose with --format text.", "Use --verbose com --format text.")
+        )
+    if args.format in ("plain", "patch", "html") and args.with_usage:
+        raise ValueError(
+            tr(
+                "Use --format text or --format json with --with-usage.",
+                "Use --format text ou --format json com --with-usage.",
+            )
+        )
     if args.format == "sarif" and args.with_usage:
-        raise ValueError("SARIF cobre apenas achados estáticos. Use text ou json com --with-usage.")
+        raise ValueError(
+            tr(
+                "SARIF supports static findings only. Use text or json with --with-usage.",
+                "SARIF cobre apenas achados estáticos. Use text ou json com --with-usage.",
+            )
+        )
     extras = (
         args.repo,
         args.since,
@@ -150,32 +276,66 @@ def _validate(args):
     )
     if not args.with_usage:
         if args.public or any(x is not None for x in extras):
-            raise ValueError("As opções de histórico exigem --with-usage.")
+            raise ValueError(
+                tr(
+                    "History options require --with-usage.",
+                    "As opções de histórico exigem --with-usage.",
+                )
+            )
         return
     if not (args.repo and args.since and args.until and args.repo.count("/") == 1):
-        raise ValueError("Informe --repo OWNER/REPO, --since e --until.")
+        raise ValueError(
+            tr(
+                "Provide --repo OWNER/REPO, --since and --until.",
+                "Informe --repo OWNER/REPO, --since e --until.",
+            )
+        )
     owner, repo = args.repo.split("/")
     identifier(owner)
     identifier(repo)
     if args.max_pages is not None and not 1 <= args.max_pages <= 100:
-        raise ValueError("--max-pages deve estar entre 1 e 100.")
+        raise ValueError(
+            tr("--max-pages must be between 1 and 100.", "--max-pages deve estar entre 1 e 100.")
+        )
     period = TimePeriod(_timestamp(args.since), _timestamp(args.until))
     if period.start >= period.end:
-        raise ValueError("--until deve ser posterior a --since.")
+        raise ValueError(
+            tr("--until must be later than --since.", "--until deve ser posterior a --since.")
+        )
     args.period = period
     if args.billing_scope:
         if period.start.time() != datetime.min.time() or period.end.time() != datetime.min.time():
-            raise ValueError("Billing requer datas à meia-noite UTC.")
+            raise ValueError(
+                tr(
+                    "Billing requires UTC midnight boundaries.",
+                    "Billing requer datas à meia-noite UTC.",
+                )
+            )
         if args.billing_scope == "enterprise" and not args.billing_account:
-            raise ValueError("Informe --billing-account para enterprise.")
+            raise ValueError(
+                tr(
+                    "Provide --billing-account for enterprise.",
+                    "Informe --billing-account para enterprise.",
+                )
+            )
         args.billing_account = identifier(args.billing_account or owner)
         if (
             args.billing_scope != "enterprise"
             and args.billing_account.casefold() != owner.casefold()
         ):
-            raise ValueError("A conta deve corresponder ao proprietário.")
+            raise ValueError(
+                tr(
+                    "The account must match the owner.",
+                    "A conta deve corresponder ao proprietário.",
+                )
+            )
     elif args.billing_account:
-        raise ValueError("--billing-account requer --billing-scope.")
+        raise ValueError(
+            tr(
+                "--billing-account requires --billing-scope.",
+                "--billing-account requer --billing-scope.",
+            )
+        )
     for field in ("allowance_minutes", "allowance_usd", "credits"):
         raw = getattr(args, field)
         amount = Decimal(raw if raw is not None else "0")
@@ -185,11 +345,12 @@ def _validate(args):
             or abs(amount.adjusted()) > 15
             or len(amount.as_tuple().digits) > 18
         ):
-            raise ValueError("Saldo inválido.")
+            raise ValueError(tr("Invalid balance.", "Saldo inválido."))
         setattr(args, field, amount)
 
 
-def _collect(args):
+def _collect(args: argparse.Namespace) -> CostReconciliation:
+    """Collect history and billing separately after explicit opt-in."""
     provider = GitHubActionsProvider()
     owner, repo = args.repo.split("/")
     observed = estimated = billed = None
@@ -209,7 +370,9 @@ def _collect(args):
     except ProviderError as exc:
         message = str(exc)
         if isinstance(exc, ProviderRateLimitError):
-            message += f" Aguarde {exc.retry_after_seconds} s."
+            message += tr(
+                f" Retry in {exc.retry_after_seconds} s.", f" Aguarde {exc.retry_after_seconds} s."
+            )
         errors.append(CostDivergenceReason("PROVIDER_ERROR", message))
     if args.billing_scope:
         try:
@@ -220,31 +383,91 @@ def _collect(args):
         except ProviderError as exc:
             message = str(exc)
             if isinstance(exc, ProviderRateLimitError):
-                message += f" Aguarde {exc.retry_after_seconds} s."
+                message += tr(
+                    f" Retry in {exc.retry_after_seconds} s.",
+                    f" Aguarde {exc.retry_after_seconds} s.",
+                )
             errors.append(CostDivergenceReason("BILLING_PROVIDER_ERROR", message))
     rec = reconcile(observed, estimated, billed)
     return replace(rec, divergences=(*rec.divergences, *errors)) if errors else rec
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    """Run the CLI with an invocation-scoped language."""
+    argv = list(sys.argv[1:] if argv is None else argv)
+    selector = argparse.ArgumentParser(add_help=False, allow_abbrev=False, prog="ci-cost-guardian")
+    selector.add_argument("--lang", default="en")
+    opts, _ = selector.parse_known_args(argv)
+    with language(opts.lang):
+        return _main(argv)
+
+
+def _main(argv: Sequence[str]) -> int:
+    """Validate options before opening a workflow or contacting the provider."""
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
         _validate(args)
     except (ValueError, InvalidOperation, OverflowError) as exc:
-        parser.error(f"{exc} Consulte ci-cost-guardian --help.")
+        parser.error(
+            tr(f"{exc} See ci-cost-guardian --help.", f"{exc} Consulte ci-cost-guardian --help.")
+        )
 
+    if args.target == "demo" and args.with_usage:
+        parser.error(
+            tr(
+                "The demo runs offline. Remove --with-usage.",
+                "A demonstração é offline. Remova --with-usage.",
+            )
+        )
+    # Preserve the established machine report locale.
+    with language(args.lang if args.format in ("plain", "text", "patch", "html") else "pt-BR"):
+        return _run(args)
+
+
+def _run(args: argparse.Namespace) -> int:
+    """Perform a single read-only scan and render one output stream."""
+    parse_times = []
+    sources = {} if args.format == "patch" else None
     started = perf_counter()
     try:
-        report = analyze_path(args.target)
-    except FileNotFoundError as exc:
-        print(f"Erro: {exc}\nConfira o caminho ou execute ci-cost-guardian .", file=sys.stderr)
+        if args.target == "demo":
+            sample = files("ci_cost_guardian").joinpath("data/demo_express_ci.yml")
+            with as_file(sample) as path:
+                report = analyze_path(path, sources=sources, parse_times=parse_times)
+        else:
+            report = analyze_path(
+                args.target,
+                repository=args.repository or args.repo,
+                sources=sources,
+                parse_times=parse_times,
+            )
+    except OSError as exc:
+        print(
+            tr(
+                f"Error: {exc}\nCheck the path or run ci-cost-guardian .",
+                f"Erro: {exc}\nConfira o caminho ou execute ci-cost-guardian .",
+            ),
+            file=sys.stderr,
+        )
         return 2
 
-    if args.format in ("text", "plain"):
+    if args.format in ("text", "plain", "patch"):
         for error in report.errors:
-            print(f"Erro: {error.file_path!r} — {error.message!r}", file=sys.stderr)
-    if args.format == "plain":
+            print(
+                tr(
+                    f"Error: {error.file_path!r} — {error.message!r}",
+                    f"Erro: {error.file_path!r} — {error.message!r}",
+                ),
+                file=sys.stderr,
+            )
+    if args.format == "patch":
+        output, messages = format_patches(
+            args.target, sources, report.findings, args.target == "demo"
+        )
+        for message in messages:
+            print(message, file=sys.stderr)
+    elif args.format == "plain":
         output = format_plain_report(report)
     elif args.format == "text":
         output = format_text_report(
@@ -255,6 +478,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             include_errors=False,
             elapsed_ms=(perf_counter() - started) * 1000,
         )
+    elif args.format == "html":
+        output = format_html_report(report, sum(parse_times))
     elif args.format == "sarif":
         output = format_sarif_report(report)
     else:
@@ -268,7 +493,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             billing_requested=bool(args.billing_scope),
         )
     if output:
-        print(output)
+        print(output, end="" if args.format == "patch" else "\n")
 
     if args.fail_on != "none":
         threshold = SEVERITY_RANK[args.fail_on]

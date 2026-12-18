@@ -344,7 +344,21 @@ def test_cli_e2e(workflow, capsys, mode, monkeypatch):
     http = FakeHTTP(RUNS, JOBS, TIMING, {"usageItems": [ITEM]})
     with patch("ci_cost_guardian.providers.github.client.build_opener") as factory:
         factory.return_value.open = http
-        assert main([workflow, *BASE, "--billing-scope", "organization", "--format", mode]) == 0
+        assert (
+            main(
+                [
+                    "--lang",
+                    "pt-BR",
+                    workflow,
+                    *BASE,
+                    "--billing-scope",
+                    "organization",
+                    "--format",
+                    mode,
+                ]
+            )
+            == 0
+        )
     out = capsys.readouterr().out
     assert "secret-test" not in out and len(http.urls) == 4
     if mode == "json":
@@ -399,7 +413,9 @@ def test_ccg002_release_macos_signing_job_is_exempt():
 def test_cli_billing_provider_error_degrades_gracefully(workflow, capsys):
     with patch("ci_cost_guardian.cli.GitHubActionsProvider") as factory:
         factory.return_value.fetch_workflow_usage.side_effect = ProviderUnavailableError("offline")
-        factory.return_value.fetch_billing_usage.side_effect = ProviderUnavailableError("billing offline")
+        factory.return_value.fetch_billing_usage.side_effect = ProviderUnavailableError(
+            "billing offline"
+        )
         assert main([workflow, *BASE, "--billing-scope", "user", "--format", "json"]) == 0
     costs = json.loads(capsys.readouterr().out)["cost_analysis"]
     codes = {item["code"] for item in costs["divergences"]}

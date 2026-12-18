@@ -2,6 +2,8 @@
 
 from datetime import UTC, datetime, timedelta
 
+from ci_cost_guardian.i18n import tr
+
 from ...cost_models import TimePeriod, ensure_utc_datetime
 from ..base import (
     ProviderAuthError,
@@ -78,7 +80,9 @@ def _iso(dt):
 
 def _check(period):
     if not isinstance(period, TimePeriod) or period.start >= period.end:
-        raise ValueError("Janela UTC não vazia obrigatória.")
+        raise ValueError(
+            tr("A nonempty UTC window is required.", "Janela UTC não vazia obrigatória.")
+        )
 
 
 class GitHubActionsProvider:

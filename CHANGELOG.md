@@ -2,6 +2,39 @@
 
 All notable changes to CI Cost Guardian are documented in this file.
 
+## [2.0.0] - 2026-12-17
+
+### Added
+
+- Preview timeout, retention and simple pull request concurrency edits with `--patch`. The CLI validates unified diffs in memory and leaves workflows unchanged.
+- Export self-contained HTML with accessible offline filters. The composite Action exposes `html-file`.
+- Discover CircleCI configurations independently. Check caching, silence timeouts, resource classes, orb versions and dynamic pipeline boundaries.
+- Detect project installs without explicit lockfile enforcement in Actions, GitLab and CircleCI with CCG009.
+
+### Fixed
+
+- Compare reusable workflow calls against a supplied checkout identity. Six Ruff cases now pass as true negatives. External step actions retain pinning checks.
+- Harden YAML expansion, non-string steps, symlink handling and Decimal validation. Expand GitLab inheritance and offline regression tests.
+
+The benchmark includes three new Express install cases. PyPI publication, live billing and Code Scanning upload checks remain pending.
+
+## [1.0.0] - 2026-12-17
+
+### Added
+
+- Run `ci-cost-guardian demo` offline with a pinned Express workflow bundled in the wheel and source archive.
+- Discover `.gitlab-ci.yml` separately. Check job timeouts, interruptibility, path filters and repeated dependency installs without expanding includes.
+- Flag mutable external action and reusable workflow references with CCG008. Reports include the literal YAML, line number, moderate change risk and verification steps.
+- Validate SARIF 2.1.0 against the bundled OASIS schema in development. Lock JSON structure, six-field TSV, exit codes and cost boundaries with contract tests.
+- Add a PyPI Trusted Publishing job after version-checked builds, scoped to the `pypi` environment.
+- Record 181 additional YAML reviews and document false positives and uncertain cases in [benchmark findings](docs/benchmark-findings.md).
+
+### Changed
+
+- Terminal output now defaults to English. Use `--lang pt-BR` for Portuguese. JSON and SARIF keep their existing report structure.
+- Skip missing-concurrency advice for PR activities that exclude new commits, including closed-only and label-only automation.
+- Keep the offline Action smoke test and check the expected mutable PyPA reference explicitly in the test suite.
+
 ## [0.3.0] - 2026-12-17
 
 ### Added

@@ -1,3 +1,3 @@
-"""CI Cost Guardian — análise estática somente leitura de workflows do GitHub Actions."""
+"""Read-only CI workflow checks and optional GitHub usage reports."""
 
-__version__ = "0.3.0"
+__version__ = "2.0.0"

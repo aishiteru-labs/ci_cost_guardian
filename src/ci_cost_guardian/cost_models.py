@@ -16,6 +16,7 @@ from decimal import Decimal
 from types import MappingProxyType
 from typing import Any, Literal
 
+from ci_cost_guardian.i18n import tr
 from ci_cost_guardian.models import freeze_value
 
 CostConfidence = Literal["high", "medium", "low", "unavailable"]
@@ -29,13 +30,40 @@ DivergenceDirection = Literal["increases_billed", "decreases_billed", "neutral",
 def ensure_utc_datetime(dt: datetime, field_name: str) -> datetime:
     """Garante que o datetime possui timezone explícito e normaliza para UTC."""
     if dt.tzinfo is None or dt.utcoffset() is None:
-        raise ValueError(f"{field_name} deve possuir timezone explícito (UTC).")
+        raise ValueError(
+            tr(
+                f"{field_name} requires an explicit time zone.",
+                f"{field_name} deve possuir timezone explícito (UTC).",
+            )
+        )
     return dt.astimezone(UTC)
 
 
 def _validate_non_negative(value: Decimal | int | None, field_name: str) -> None:
-    if value is not None and value < 0:
-        raise ValueError(f"{field_name} não pode ser negativo (recebido: {value}).")
+    """Validate counts as integers and all financial measurements as finite Decimals."""
+    if value is None:
+        return
+    if type(value) not in (int, Decimal) or isinstance(value, Decimal) and not value.is_finite():
+        raise ValueError(
+            tr(
+                f"Invalid numeric value for {field_name}.",
+                f"Valor numérico inválido para {field_name}.",
+            )
+        )
+    if value < 0:
+        raise ValueError(
+            tr(
+                f"{field_name} cannot be negative ({value}).",
+                f"{field_name} não pode ser negativo (recebido: {value}).",
+            )
+        )
+
+
+def validate_decimal(value: Decimal | None, field_name: str) -> None:
+    """Reject lossy float conversion and non-finite monetary amounts."""
+    if value is not None and not isinstance(value, Decimal):
+        raise ValueError(tr(f"{field_name} requires Decimal.", f"{field_name} exige Decimal."))
+    _validate_non_negative(value, field_name)
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,7 +77,12 @@ class TimePeriod:
         utc_start = ensure_utc_datetime(self.start, "start")
         utc_end = ensure_utc_datetime(self.end, "end")
         if utc_end < utc_start:
-            raise ValueError("TimePeriod.end deve ser maior ou igual a TimePeriod.start.")
+            raise ValueError(
+                tr(
+                    "The end must be at or after the start.",
+                    "TimePeriod.end deve ser maior ou igual a TimePeriod.start.",
+                )
+            )
         object.__setattr__(self, "start", utc_start)
         object.__setattr__(self, "end", utc_end)
 
@@ -94,12 +127,17 @@ class RunnerUsageBreakdown:
     is_billable_candidate: bool = True
 
     def __post_init__(self) -> None:
-        _validate_non_negative(self.raw_duration_seconds, "raw_duration_seconds")
+        validate_decimal(self.raw_duration_seconds, "raw_duration_seconds")
         _validate_non_negative(self.rounded_billable_minutes, "rounded_billable_minutes")
         _validate_non_negative(self.job_count, "job_count")
         _validate_non_negative(self.cancelled_job_count, "cancelled_job_count")
         if self.cancelled_job_count > self.job_count:
-            raise ValueError("cancelled_job_count não pode exceder job_count.")
+            raise ValueError(
+                tr(
+                    "Cancelled job count exceeds total job count.",
+                    "cancelled_job_count não pode exceder job_count.",
+                )
+            )
 
 
 @dataclass(frozen=True, slots=True)
@@ -153,10 +191,10 @@ class EstimatedCost:
     is_prorated: bool = False
 
     def __post_init__(self) -> None:
-        _validate_non_negative(self.estimated_amount, "estimated_amount")
-        _validate_non_negative(self.estimated_minutes, "estimated_minutes")
-        _validate_non_negative(self.applied_multiplier, "applied_multiplier")
-        _validate_non_negative(self.unit_rate, "unit_rate")
+        validate_decimal(self.estimated_amount, "estimated_amount")
+        validate_decimal(self.estimated_minutes, "estimated_minutes")
+        validate_decimal(self.applied_multiplier, "applied_multiplier")
+        validate_decimal(self.unit_rate, "unit_rate")
         if self.basis == "prorated_allocation" and not self.is_prorated:
             object.__setattr__(self, "is_prorated", True)
 
@@ -194,13 +232,21 @@ class BilledCost:
             ("credits_applied", self.credits_applied),
             ("effective_paid_amount", self.effective_paid_amount),
         ):
-            _validate_non_negative(val, name)
+            validate_decimal(val, name)
 
         if self.status == "available" and self.evidence is None:
-            raise ValueError("BilledCost com status 'available' exige CostEvidence explícita.")
+            raise ValueError(
+                tr(
+                    "Available billing requires evidence.",
+                    "BilledCost com status 'available' exige CostEvidence explícita.",
+                )
+            )
         if self.status == "unavailable" and not self.unavailable_reason:
             raise ValueError(
-                "BilledCost com status 'unavailable' exige `unavailable_reason` explícito."
+                tr(
+                    "Unavailable billing requires a reason.",
+                    "BilledCost com status 'unavailable' exige `unavailable_reason` explícito.",
+                )
             )
 
 

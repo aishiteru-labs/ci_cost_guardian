@@ -2,60 +2,59 @@
 
 <img src="docs/ci-cost-guardian-header.svg" alt="ci-cost-guardian" width="460" />
 
-<h3>Offline static analysis for CI workflows</h3>
+<h1>CI Cost Guardian — Offline CI/CD workflow linter</h1>
 
-<p>Find duplicate runs, oversized matrices, and missing safeguards. Zero SaaS.</p>
+<p>Spot potential GitHub Actions cost drivers before a run. Static analysis flags overlapping triggers, large test matrices, and repeated installs without caching.</p>
+
+<p>Review the exact YAML in your terminal or export a SARIF report. The offline scan also supports GitLab CI, CircleCI, Gitea Actions, and Forgejo Actions.</p>
 
 <p>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat" alt="License Apache-2.0" /></a>
   <a href="https://github.com/aishiteru-labs/ci_cost_guardian/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/aishiteru-labs/ci_cost_guardian/ci.yml?branch=main&amp;label=ci&amp;style=flat" alt="CI" /></a>
   <img src="https://img.shields.io/badge/python-3.11%2B-3776ab?style=flat" alt="Python 3.11+" />
-  <img src="https://img.shields.io/badge/actions-github%20%C2%B7%20gitea%20%C2%B7%20forgejo-e0af68?style=flat" alt="Actions support" />
+  <img src="https://img.shields.io/badge/platforms-github%20%C2%B7%20gitlab%20%C2%B7%20circleci%20%C2%B7%20gitea%20%C2%B7%20forgejo-e0af68?style=flat" alt="Supported platforms: GitHub, GitLab, CircleCI, Gitea, Forgejo" />
 </p>
 
 <br />
 
 <img src="docs/ci-cost-guardian-demo.gif" alt="CI Cost Guardian scanning expressjs/express workflow" width="760" />
 
-<p><sub>Running locally on the pinned <code>expressjs/express</code> CI workflow — offline, read-only, ~5 ms YAML parse.</sub></p>
+<p><sub>Offline English terminal demo (v2.0.0) • pinned Express workflow</sub></p>
 
 </div>
 
-CI Cost Guardian helps open-source maintainers spot duplicate runs, oversized test matrices, and missing safeguards in GitHub, Gitea, and Forgejo Actions. You can inspect workflows locally without a paid SaaS subscription, an API token, or an upload.
+```bash
+pipx run ci-cost-guardian demo
+uvx ci-cost-guardian .
+pip install ci-cost-guardian
+```
 
-The CLI reads workflow YAML without running jobs or editing files. After [installation](#installation), run these commands from your repository root for a terminal report or a SARIF 2.1.0 file.
+These are alternatives for the PyPI release. **Publication of v2.0.0 is pending.** Until the package is available, [install from this checkout](#installation). Package installation can use the network. The scanner and demo run offline by default.
+
+## Quickstart
+
+CI Cost Guardian helps maintainers find expensive CI patterns before a run. Inspect the exact YAML, check the risk of changing it, and decide what to test. No paid service, account or token is required for static analysis. The scanner never runs a job or edits workflow files.
 
 ```bash
-ci-cost-guardian .
+ci-cost-guardian demo                  # Bundled Express workflow
+ci-cost-guardian .                     # Scan the repository
+ci-cost-guardian . --patch             # Print reviewable diffs
+ci-cost-guardian . --format html > report.html
+ci-cost-guardian . --lang pt-BR -v     # Detailed Portuguese report
 ci-cost-guardian . --format sarif > ci-cost-guardian.sarif
 ```
 
-[GitHub Action](#github-action) · [Opt-in GitHub usage and billing](#opt-in-usage-and-billing-analysis) · [Known limitations](#known-limitations)
+English is the default for text, TSV, HTML and patch diagnostics. Use `--lang en` or `--lang pt-BR` with either a target or `demo`. A directory named demo can be scanned as `./demo`. The built-in demo rejects `--with-usage`. JSON and SARIF preserve the existing machine-report conventions.
+
+[Benchmark findings](docs/benchmark-findings.md) · [GitHub Action](#github-action) · [Opt-in usage and billing](#opt-in-usage-and-billing-analysis) · [Known limitations](#known-limitations)
 
 ## Example from expressjs/express
 
-In the [pinned Express workflow](benchmarks/workflows/expressjs__express/.github/workflows/ci.yml#L47), two operating systems and nine Node.js versions produce 18 test combinations. The Markdown path exclusion applies to `push` only. A documentation-only pull request can still trigger the full matrix.
-
-Run this example from a checkout of CI Cost Guardian.
-
-```bash
-ci-cost-guardian benchmarks/workflows/expressjs__express/.github/workflows/ci.yml --format text
-```
-
-Interactive output in Portuguese, with ANSI styling removed. The scan time varies.
+The [pinned workflow](benchmarks/workflows/expressjs__express/.github/workflows/ci.yml#L47) excludes Markdown only on `push`. Two systems and nine Node.js versions yield 18 combinations on a pull request. Run `ci-cost-guardian demo --verbose` to see the evidence.
 
 ```text
-CI Cost Guardian v0.3.0  ·  offline  ·  somente leitura  ·  YAML 5.7 ms
-Resumo      1 workflow  ·  5 achados  ·  0 erros
-Severidade  high 0  ·  medium 1  ·  low 4  ·  info 0
-Alteração   safe 4  ·  moderate 1  ·  high 0
-
-╭─ CCG006  ·  MEDIUM  ·  risco moderate  ·  confiança medium
-│  Matriz de 18 combinações em PR sem filtro de paths
-│  benchmarks/workflows/expressjs__express/.github/workflows/ci.yml:47
-│  YAML   47 │      matrix:
-│         48 │        os: [ubuntu-latest, windows-latest]
-│         49 │        node-version: [18, 19, 20, 21, 22, 23, 24, 25, 26]
+╭─ CCG006  ·  MEDIUM  ·  risk moderate  ·  confidence medium
+│  Pull request matrix has 18 combinations and no path filter
 ```
 
 Before adding path filters, check which jobs are required for merging. Skipping a required workflow can leave a pull request waiting for a check.
@@ -64,23 +63,43 @@ Before adding path filters, check which jobs are required for merging. Skipping 
 
 ### Static multi-forge analysis
 
-When run from a repository root, the analyzer discovers YAML workflows directly under:
+When run from a repository root, the analyzer discovers YAML workflows at these locations.
 
 - `.github/workflows`
 - `.gitea/workflows`
 - `.forgejo/workflows`
+- `.gitlab-ci.yml` at the repository root
+- `.circleci/config.yml`
 
 Each forge is analyzed in its own repository context. Local reusable workflow references and trigger-overlap checks stay within that forge. Passing a file or workflow directory limits the scan to that target.
 
 ```bash
 ci-cost-guardian . --format text
+ci-cost-guardian . --format html > report.html
 ci-cost-guardian .gitea/workflows --format json
 ci-cost-guardian .forgejo/workflows --format sarif > ci-cost-guardian.sarif
 ```
 
 The parser is read-only and uses SafeLoader, merge-key support, duplicate-key detection, node spans, and a 2 MiB per-file limit.
 
-### Static rules
+### GitLab CI
+
+Run `ci-cost-guardian .gitlab-ci.yml` to check just the GitLab configuration. Local jobs with explicit scripts are analyzed separately from Actions.
+
+| Rule | Check |
+| --- | --- |
+| GL001 | No explicit job or inherited timeout |
+| GL002 | Potentially restartable work without `interruptible: true` |
+| GL003 | Broad builds or large parallel jobs without a visible `rules:changes` filter |
+| GL004 | Repeated dependency installs without a visible cache |
+
+The analyzer considers local defaults and `inherit:default`. It skips hidden templates, jobs using `extends`, trigger jobs and include expansion, including remote or dynamic includes. Review the merged pipeline configuration before changing it. It avoids cancellation advice for deployment indicators such as an environment, resource group or release. External scripts can still have side effects.
+
+### CircleCI
+
+The scanner reads local `jobs`, `steps` and `orbs` from `.circleci/config.yml`. It checks repeated installs without visible cache steps (CI001), silence timeouts on recognized builds (CI002), resource classes on heavy jobs (CI003), floating orb versions (CI004) and setup pipelines (CI005). Orb contents, reusable commands and generated continuations stay outside the scan.
+
+### Actions rules
 
 | Rule | Focus |
 | --- | --- |
@@ -91,12 +110,29 @@ The parser is read-only and uses SafeLoader, merge-key support, duplicate-key de
 | CCG005 | Probable overlap between `push` and `pull_request` |
 | CCG006 | Large static pull request matrices without path filtering |
 | CCG007 | Repeated dependency setup across jobs without usable caching |
+| CCG008 | Mutable third-party action or external reusable workflow reference |
+| CCG009 | Project installs without explicit lockfile enforcement in Actions, GitLab CI and CircleCI |
+
+**CCG008** has low severity and moderate change risk. It checks literal `uses: owner/repo@ref` references and explicit forge URLs. Full 40-hex commit SHAs, local paths, Docker images and expressions are skipped. On GitHub, the `actions` and `github` namespaces are treated as first-party. Use `--repository OWNER/REPO` to identify the local checkout without a token. The Action supplies `GITHUB_REPOSITORY`. Without identity, fully qualified reusable calls remain candidates. A matching repository exempts only a native job-level reusable workflow call. External hosts and step actions still receive checks.
+
+**CCG009** has low severity and safe change risk. It detects project-level `npm install`, `pnpm install` and `yarn install` without explicit lock enforcement. Review the lockfile and manager version before switching to `npm ci`, `--frozen-lockfile` or `--immutable`. Defaults may already enforce a lock.
+
+### Preview changes
+
+```bash
+ci-cost-guardian . --patch > review.diff
+ci-cost-guardian demo --patch --lang pt-BR
+```
+
+Only unified diffs go to stdout. Reasons for skipped edits go to stderr. Suggestions use a 60-minute job limit, seven-day artifact retention and PR-scoped cancellation for simple PR-only workflows. Review timing, retention policy and cancellation safety before applying changes. Anchored, ambiguous and unsupported cases are skipped. The tool never applies a patch.
+
+HTML is a standalone dark report. Severity, rule and text filters run locally. With JavaScript disabled all cards remain readable. Treat reports as sensitive because they contain literal workflow snippets.
 
 Findings include severity, confidence, change risk, validation steps, literal YAML evidence, derived facts, and explicit assumptions.
 
 ### Report formats
 
-The CLI supports three formats:
+The CLI supports four formats:
 
 ```bash
 ci-cost-guardian . --format text
@@ -133,6 +169,8 @@ The following example shows how to upload a report to GitHub Code Scanning after
 
 ### GitHub Action
 
+The examples require the `v2.0.0` tag to be published.
+
 The composite Action runs the CLI bundled with the selected tag. It requires Bash, Python 3.11+ (`python3`) and PyYAML 6.0.1+ on the runner. It does not install packages or contact GitHub during static analysis. For an offline runner, preinstall PyYAML in the Python environment and cache the Actions. On a fresh hosted runner, prepare the environment before analysis as shown below. Checkout and dependency setup can use the network.
 
 ```yaml
@@ -144,19 +182,29 @@ The composite Action runs the CLI bundled with the selected tag. It requires Bas
     python-version: "3.11"
 - run: python3 -m pip install "PyYAML>=6.0.1"
 - name: Analyze workflows offline
-  uses: aishiteru-labs/ci_cost_guardian@v0.3.0
+  uses: aishiteru-labs/ci_cost_guardian@v2.0.0
   with:
     target: .
     format: terminal
     fail-on: high
 ```
 
-Replace the analysis step above with one of the following examples. In SARIF mode, the Action writes `ci-cost-guardian.sarif` to the workspace, prints the report and sets the workspace-relative `sarif-file` output. It keeps the report even when the severity threshold fails. Other formats leave the output empty. Uploading is a separate, optional step.
+For a portable HTML report, use this analysis step. It writes `ci-cost-guardian.html` in the workspace and sets `html-file` without uploading anything.
+
+```yaml
+- uses: aishiteru-labs/ci_cost_guardian@v2.0.0
+  id: report
+  with:
+    format: html
+    fail-on: none
+```
+
+In SARIF mode, the Action writes `ci-cost-guardian.sarif` to the workspace, prints the report and sets the workspace-relative `sarif-file` output. It keeps the report even when the severity threshold fails. Other formats leave the output empty. Uploading is a separate, optional step.
 
 ```yaml
 - name: Analyze workflows as SARIF
   id: guardian
-  uses: aishiteru-labs/ci_cost_guardian@v0.3.0
+  uses: aishiteru-labs/ci_cost_guardian@v2.0.0
   with:
     target: .
     format: sarif
@@ -171,7 +219,7 @@ For history, grant the job `contents: read` and `actions: read`. Only `with-usag
 
 ```yaml
 - name: Analyze usage history
-  uses: aishiteru-labs/ci_cost_guardian@v0.3.0
+  uses: aishiteru-labs/ci_cost_guardian@v2.0.0
   with:
     target: .
     with-usage: true
@@ -187,7 +235,7 @@ For history, grant the job `contents: read` and `actions: read`. Only `with-usag
 | Input | Default | Purpose |
 | --- | --- | --- |
 | `target` | `.` | Repository root, workflow directory or YAML file. |
-| `format` | `terminal` | `terminal` or `text`, `json`, or static-only `sarif`. |
+| `format` | `terminal` | `terminal` or `text`, `json`, or static-only `html` and `sarif`. |
 | `fail-on` | `high` | Exit 1 at or above `info`, `low`, `medium` or `high`. Use `none` for reporting only. |
 | `with-usage` | `false` | Enable GitHub API calls. All inputs below require this option. |
 | `repo` | — | Required `OWNER/REPO` for history. |
@@ -249,7 +297,7 @@ python3 -m pip install -e ".[dev]"
 
 ## Offline benchmark
 
-The benchmark uses the pinned local corpus under `benchmarks/`. It scans 69 workflows (66 public workflows and 3 curated anti-patterns) and maintains 44 manually reviewed labels. Labels were assigned after reading the corresponding YAML. They include true positives, false positives, true negatives, and uncertain cases. Unlabeled findings are never counted automatically.
+The [benchmark report](docs/benchmark-findings.md) covers 66 pinned workflows and three synthetic fixtures. It records 44 inherited cases and 184 agent-reviewed cases, including six corrected negatives and three CCG009 installs. These observations do not quantify spend or historical savings.
 
 ```bash
 python3 benchmarks/run_benchmark.py
@@ -261,7 +309,7 @@ The benchmark does not use the network.
 
 > **Live validation pending.** The test suite uses offline fixtures for the GitHub Billing API. A live billing query and an end-to-end SARIF upload to GitHub Code Scanning still need verification. SARIF generation is covered by local tests.
 
-- SARIF is for static findings only. Use `text` or `json` with `--with-usage`.
+- HTML, SARIF, patches and plain TSV are static only. Use `text` or `json` with `--with-usage`.
 
 - Static YAML cannot measure historical duration, run frequency, or real spend.
 - Dynamic matrices are skipped when their cardinality cannot be established statically.
@@ -282,7 +330,7 @@ All HTTP scenarios in the test suite use offline fixtures and mocks.
 
 ### Release builds
 
-Pushing a `v*` tag runs the same checks as CI, including the local composite Action. The release job checks that the tag matches the version in `pyproject.toml` before running `python -m build`. Download the source distribution and wheel from the `python-distributions` workflow artifact within 14 days. This workflow does not publish to PyPI or create a GitHub Release.
+Pushing a `v*` tag runs the same checks as CI, including the local composite Action. The release job checks that the tag matches the version in `pyproject.toml` before running `python -m build`. Download the source distribution and wheel from the `python-distributions` workflow artifact within 14 days. A separate `publish` job downloads that artifact and uses OIDC via `pypa/gh-action-pypi-publish@release/v1`. Before pushing a release tag, configure the PyPI Trusted Publisher for `aishiteru-labs/ci_cost_guardian`, workflow `release.yml` and environment `pypi`. Restrict the environment to trusted release tags. No PyPI API token is needed. The workflow does not create a GitHub Release.
 
 ## License
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ci_cost_guardian.i18n import tr
 from ci_cost_guardian.models import Finding, RepositoryContext, WorkflowContext
 
 MIN_MATRIX_COMBINATIONS = 4
@@ -11,9 +12,7 @@ class MatrixWasteRule:
     """CCG006: Detecta matrizes estáticas >= 4 combinações em PRs sem filtro de paths."""
 
     rule_id = "CCG006"
-    description = (
-        "Detecta matrizes com >= 4 combinações em pull_request sem filtro de paths."
-    )
+    description = "Detecta matrizes com >= 4 combinações em pull_request sem filtro de paths."
 
     def evaluate(
         self,
@@ -56,21 +55,33 @@ class MatrixWasteRule:
                     location=yaml_path,
                     line_number=line_num,
                     evidence=(
-                        f"Job '{job_id}' define matriz estática com "
-                        f"{matrix.effective_combinations} combinações em pull_request sem filtro de paths."
+                        tr(
+                            f"Job '{job_id}' defines {matrix.effective_combinations} static combinations on pull requests without a path filter.",
+                            f"Job '{job_id}' define matriz estática com "
+                            f"{matrix.effective_combinations} combinações em pull_request sem filtro de paths.",
+                        )
                     ),
                     title=(
-                        f"Matriz de {matrix.effective_combinations} combinações em PR sem filtro de paths"
+                        tr(
+                            f"Pull request matrix has {matrix.effective_combinations} combinations and no path filter",
+                            f"Matriz de {matrix.effective_combinations} combinações em PR sem filtro de paths",
+                        )
                     ),
                     explanation=(
-                        "Matrizes grandes garantem cobertura de compatibilidade, mas sem filtro de "
-                        "caminhos (`paths-ignore` ou filtro por step) toda a matriz executa mesmo em "
-                        "PRs que alteram apenas documentação ou metadados."
+                        tr(
+                            "Documentation-only changes can trigger the entire compatibility matrix.",
+                            "Matrizes grandes garantem cobertura de compatibilidade, mas sem filtro de "
+                            "caminhos (`paths-ignore` ou filtro por step) toda a matriz executa mesmo em "
+                            "PRs que alteram apenas documentação ou metadados.",
+                        )
                     ),
                     suggestion=(
-                        "Adicione `paths-ignore` (ex.: `docs/**`, `*.md`) em `on.pull_request` ou "
-                        "use `dorny/paths-filter` para pular jobs de código quando não houver "
-                        "alterações relevantes — preservando os eixos da matriz."
+                        tr(
+                            "Consider `paths-ignore` under `on.pull_request` for unrelated files or a path check before expensive jobs. Preserve the matrix axes.",
+                            "Adicione `paths-ignore` (ex.: `docs/**`, `*.md`) em `on.pull_request` ou "
+                            "use `dorny/paths-filter` para pular jobs de código quando não houver "
+                            "alterações relevantes — preservando os eixos da matriz.",
+                        )
                     ),
                 )
             )

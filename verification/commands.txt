@@ -1,0 +1,886 @@
+
+$ python3 -m ruff check .
+All checks passed!
+
+[exit 0]
+
+$ python3 -m pytest -q
+........................................................................ [ 31%]
+........................................................................ [ 62%]
+........................................................................ [ 93%]
+...............                                                          [100%]
+231 passed in 2.96s
+
+[exit 0]
+
+$ python3 benchmarks/run_benchmark.py
+CI Cost Guardian — Offline Benchmark Report
+Pinned repos in corpus.lock.json: 5
+Workflows scanned (corpus + anti-patterns): 69
+Parse errors: 0
+Findings: 208 | Labeled cases: 228
+Latency: 397.7 ms
+
+Metrics by rule (labeled subset only):
+  CCG001: TP=14 FP=0 FN=0 TN=2 UNCERTAIN=11 | Precision=100.0%
+  CCG002: TP=0 FP=0 FN=0 TN=1 UNCERTAIN=0 | Precision=N/A
+  CCG003: TP=76 FP=0 FN=0 TN=0 UNCERTAIN=2 | Precision=100.0%
+  CCG004: TP=53 FP=0 FN=0 TN=1 UNCERTAIN=0 | Precision=100.0%
+  CCG005: TP=1 FP=0 FN=0 TN=3 UNCERTAIN=0 | Precision=100.0%
+  CCG006: TP=2 FP=0 FN=0 TN=4 UNCERTAIN=0 | Precision=100.0%
+  CCG007: TP=3 FP=0 FN=0 TN=2 UNCERTAIN=4 | Precision=100.0%
+  CCG008: TP=40 FP=0 FN=0 TN=6 UNCERTAIN=0 | Precision=100.0%
+  CCG009: TP=3 FP=0 FN=0 TN=0 UNCERTAIN=0 | Precision=100.0%
+Uncertain cases without an emitted finding: 1
+
+Unlabeled findings (not auto-counted as TP):
+  Total: 0
+
+[exit 0]
+
+$ python3 -m build
+* Creating isolated environment: venv+pip...
+* Installing packages in isolated environment:
+  - setuptools>=77.0.3
+* Getting build dependencies for sdist...
+running egg_info
+creating src/ci_cost_guardian.egg-info
+writing src/ci_cost_guardian.egg-info/PKG-INFO
+writing dependency_links to src/ci_cost_guardian.egg-info/dependency_links.txt
+writing entry points to src/ci_cost_guardian.egg-info/entry_points.txt
+writing requirements to src/ci_cost_guardian.egg-info/requires.txt
+writing top-level names to src/ci_cost_guardian.egg-info/top_level.txt
+writing manifest file 'src/ci_cost_guardian.egg-info/SOURCES.txt'
+reading manifest file 'src/ci_cost_guardian.egg-info/SOURCES.txt'
+reading manifest template 'MANIFEST.in'
+adding license file 'LICENSE'
+writing manifest file 'src/ci_cost_guardian.egg-info/SOURCES.txt'
+* Installed build dependency versions:
+  - setuptools==84.2.1
+* Building sdist...
+running sdist
+running egg_info
+writing src/ci_cost_guardian.egg-info/PKG-INFO
+writing dependency_links to src/ci_cost_guardian.egg-info/dependency_links.txt
+writing entry points to src/ci_cost_guardian.egg-info/entry_points.txt
+writing requirements to src/ci_cost_guardian.egg-info/requires.txt
+writing top-level names to src/ci_cost_guardian.egg-info/top_level.txt
+reading manifest file 'src/ci_cost_guardian.egg-info/SOURCES.txt'
+reading manifest template 'MANIFEST.in'
+adding license file 'LICENSE'
+writing manifest file 'src/ci_cost_guardian.egg-info/SOURCES.txt'
+running check
+creating ci_cost_guardian-2.0.0
+creating ci_cost_guardian-2.0.0/.github/workflows
+creating ci_cost_guardian-2.0.0/benchmarks
+creating ci_cost_guardian-2.0.0/benchmarks/anti_patterns/.github/workflows
+creating ci_cost_guardian-2.0.0/benchmarks/labels
+creating ci_cost_guardian-2.0.0/benchmarks/workflows/astral-sh__ruff/.github/workflows
+creating ci_cost_guardian-2.0.0/benchmarks/workflows/expressjs__express/.github/workflows
+creating ci_cost_guardian-2.0.0/benchmarks/workflows/junegunn__fzf/.github/workflows
+creating ci_cost_guardian-2.0.0/benchmarks/workflows/pallets__flask/.github/workflows
+creating ci_cost_guardian-2.0.0/benchmarks/workflows/tiangolo__fastapi/.github/workflows
+creating ci_cost_guardian-2.0.0/docs
+creating ci_cost_guardian-2.0.0/src/ci_cost_guardian
+creating ci_cost_guardian-2.0.0/src/ci_cost_guardian.egg-info
+creating ci_cost_guardian-2.0.0/src/ci_cost_guardian/analyzers
+creating ci_cost_guardian-2.0.0/src/ci_cost_guardian/analyzers/usage
+creating ci_cost_guardian-2.0.0/src/ci_cost_guardian/data
+creating ci_cost_guardian-2.0.0/src/ci_cost_guardian/pricing
+creating ci_cost_guardian-2.0.0/src/ci_cost_guardian/providers
+creating ci_cost_guardian-2.0.0/src/ci_cost_guardian/providers/github
+creating ci_cost_guardian-2.0.0/src/ci_cost_guardian/rules
+creating ci_cost_guardian-2.0.0/tests
+creating ci_cost_guardian-2.0.0/tests/fixtures
+copying files to ci_cost_guardian-2.0.0...
+copying CHANGELOG.md -> ci_cost_guardian-2.0.0
+copying CODE_OF_CONDUCT.md -> ci_cost_guardian-2.0.0
+copying CONTRIBUTING.md -> ci_cost_guardian-2.0.0
+copying LICENSE -> ci_cost_guardian-2.0.0
+copying MANIFEST.in -> ci_cost_guardian-2.0.0
+copying README.md -> ci_cost_guardian-2.0.0
+copying SECURITY.md -> ci_cost_guardian-2.0.0
+copying action.yml -> ci_cost_guardian-2.0.0
+copying pyproject.toml -> ci_cost_guardian-2.0.0
+copying .github/workflows/ci.yml -> ci_cost_guardian-2.0.0/.github/workflows
+copying .github/workflows/release.yml -> ci_cost_guardian-2.0.0/.github/workflows
+copying benchmarks/corpus.lock.json -> ci_cost_guardian-2.0.0/benchmarks
+copying benchmarks/run_benchmark.py -> ci_cost_guardian-2.0.0/benchmarks
+copying benchmarks/anti_patterns/.github/workflows/ap_ccg005_overlap.yml -> ci_cost_guardian-2.0.0/benchmarks/anti_patterns/.github/workflows
+copying benchmarks/anti_patterns/.github/workflows/ap_ccg006_matrix.yml -> ci_cost_guardian-2.0.0/benchmarks/anti_patterns/.github/workflows
+copying benchmarks/anti_patterns/.github/workflows/ap_ccg007_cache.yml -> ci_cost_guardian-2.0.0/benchmarks/anti_patterns/.github/workflows
+copying benchmarks/labels/corpus_labels.json -> ci_cost_guardian-2.0.0/benchmarks/labels
+copying benchmarks/workflows/astral-sh__ruff/.github/workflows/ai-policy.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/astral-sh__ruff/.github/workflows
+copying benchmarks/workflows/astral-sh__ruff/.github/workflows/build-binaries.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/astral-sh__ruff/.github/workflows
+copying benchmarks/workflows/astral-sh__ruff/.github/workflows/build-docker.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/astral-sh__ruff/.github/workflows
+copying benchmarks/workflows/astral-sh__ruff/.github/workflows/build-playground.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/astral-sh__ruff/.github/workflows
+copying benchmarks/workflows/astral-sh__ruff/.github/workflows/build-wasm.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/astral-sh__ruff/.github/workflows
+copying benchmarks/workflows/astral-sh__ruff/.github/workflows/ci.yaml -> ci_cost_guardian-2.0.0/benchmarks/workflows/astral-sh__ruff/.github/workflows
+copying benchmarks/workflows/astral-sh__ruff/.github/workflows/daily_fuzz.yaml -> ci_cost_guardian-2.0.0/benchmarks/workflows/astral-sh__ruff/.github/workflows
+copying benchmarks/workflows/astral-sh__ruff/.github/workflows/memory_report.yaml -> ci_cost_guardian-2.0.0/benchmarks/workflows/astral-sh__ruff/.github/workflows
+copying benchmarks/workflows/astral-sh__ruff/.github/workflows/notify-dependents.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/astral-sh__ruff/.github/workflows
+copying benchmarks/workflows/astral-sh__ruff/.github/workflows/promote-pull-request.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/astral-sh__ruff/.github/workflows
+copying benchmarks/workflows/astral-sh__ruff/.github/workflows/publish-crates.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/astral-sh__ruff/.github/workflows
+copying benchmarks/workflows/astral-sh__ruff/.github/workflows/publish-docs.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/astral-sh__ruff/.github/workflows
+copying benchmarks/workflows/astral-sh__ruff/.github/workflows/publish-mirror.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/astral-sh__ruff/.github/workflows
+copying benchmarks/workflows/astral-sh__ruff/.github/workflows/publish-playground.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/astral-sh__ruff/.github/workflows
+copying benchmarks/workflows/astral-sh__ruff/.github/workflows/publish-pull-request-report.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/astral-sh__ruff/.github/workflows
+copying benchmarks/workflows/astral-sh__ruff/.github/workflows/publish-pypi.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/astral-sh__ruff/.github/workflows
+copying benchmarks/workflows/astral-sh__ruff/.github/workflows/publish-ty-playground.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/astral-sh__ruff/.github/workflows
+copying benchmarks/workflows/astral-sh__ruff/.github/workflows/publish-versions.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/astral-sh__ruff/.github/workflows
+copying benchmarks/workflows/astral-sh__ruff/.github/workflows/publish-wasm.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/astral-sh__ruff/.github/workflows
+copying benchmarks/workflows/astral-sh__ruff/.github/workflows/pull-request-labels-and-title.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/astral-sh__ruff/.github/workflows
+copying benchmarks/workflows/astral-sh__ruff/.github/workflows/pull-request-reviewers.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/astral-sh__ruff/.github/workflows
+copying benchmarks/workflows/astral-sh__ruff/.github/workflows/release-prepare.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/astral-sh__ruff/.github/workflows
+copying benchmarks/workflows/astral-sh__ruff/.github/workflows/release.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/astral-sh__ruff/.github/workflows
+copying benchmarks/workflows/astral-sh__ruff/.github/workflows/sign-release-binaries.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/astral-sh__ruff/.github/workflows
+copying benchmarks/workflows/astral-sh__ruff/.github/workflows/sync-ruff-dev.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/astral-sh__ruff/.github/workflows
+copying benchmarks/workflows/astral-sh__ruff/.github/workflows/sync-ruff-security.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/astral-sh__ruff/.github/workflows
+copying benchmarks/workflows/astral-sh__ruff/.github/workflows/sync_typeshed.yaml -> ci_cost_guardian-2.0.0/benchmarks/workflows/astral-sh__ruff/.github/workflows
+copying benchmarks/workflows/astral-sh__ruff/.github/workflows/ty-ecosystem-analyzer.yaml -> ci_cost_guardian-2.0.0/benchmarks/workflows/astral-sh__ruff/.github/workflows
+copying benchmarks/workflows/astral-sh__ruff/.github/workflows/typing_conformance.yaml -> ci_cost_guardian-2.0.0/benchmarks/workflows/astral-sh__ruff/.github/workflows
+copying benchmarks/workflows/astral-sh__ruff/.github/workflows/update-pull-request-parent.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/astral-sh__ruff/.github/workflows
+copying benchmarks/workflows/expressjs__express/.github/workflows/ci.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/expressjs__express/.github/workflows
+copying benchmarks/workflows/expressjs__express/.github/workflows/codeql.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/expressjs__express/.github/workflows
+copying benchmarks/workflows/expressjs__express/.github/workflows/legacy.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/expressjs__express/.github/workflows
+copying benchmarks/workflows/expressjs__express/.github/workflows/npm-publish.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/expressjs__express/.github/workflows
+copying benchmarks/workflows/expressjs__express/.github/workflows/scorecard.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/expressjs__express/.github/workflows
+copying benchmarks/workflows/junegunn__fzf/.github/workflows/codeql-analysis.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/junegunn__fzf/.github/workflows
+copying benchmarks/workflows/junegunn__fzf/.github/workflows/depsreview.yaml -> ci_cost_guardian-2.0.0/benchmarks/workflows/junegunn__fzf/.github/workflows
+copying benchmarks/workflows/junegunn__fzf/.github/workflows/labeler.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/junegunn__fzf/.github/workflows
+copying benchmarks/workflows/junegunn__fzf/.github/workflows/linux.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/junegunn__fzf/.github/workflows
+copying benchmarks/workflows/junegunn__fzf/.github/workflows/macos.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/junegunn__fzf/.github/workflows
+copying benchmarks/workflows/junegunn__fzf/.github/workflows/release.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/junegunn__fzf/.github/workflows
+copying benchmarks/workflows/junegunn__fzf/.github/workflows/typos.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/junegunn__fzf/.github/workflows
+copying benchmarks/workflows/junegunn__fzf/.github/workflows/winget.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/junegunn__fzf/.github/workflows
+copying benchmarks/workflows/pallets__flask/.github/workflows/lock.yaml -> ci_cost_guardian-2.0.0/benchmarks/workflows/pallets__flask/.github/workflows
+copying benchmarks/workflows/pallets__flask/.github/workflows/pre-commit.yaml -> ci_cost_guardian-2.0.0/benchmarks/workflows/pallets__flask/.github/workflows
+copying benchmarks/workflows/pallets__flask/.github/workflows/publish.yaml -> ci_cost_guardian-2.0.0/benchmarks/workflows/pallets__flask/.github/workflows
+copying benchmarks/workflows/pallets__flask/.github/workflows/tests.yaml -> ci_cost_guardian-2.0.0/benchmarks/workflows/pallets__flask/.github/workflows
+copying benchmarks/workflows/pallets__flask/.github/workflows/zizmor.yaml -> ci_cost_guardian-2.0.0/benchmarks/workflows/pallets__flask/.github/workflows
+copying benchmarks/workflows/tiangolo__fastapi/.github/workflows/add-to-project.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/tiangolo__fastapi/.github/workflows
+copying benchmarks/workflows/tiangolo__fastapi/.github/workflows/build-docs.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/tiangolo__fastapi/.github/workflows
+copying benchmarks/workflows/tiangolo__fastapi/.github/workflows/bump-pre-commit-hooks.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/tiangolo__fastapi/.github/workflows
+copying benchmarks/workflows/tiangolo__fastapi/.github/workflows/coverage-status.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/tiangolo__fastapi/.github/workflows
+copying benchmarks/workflows/tiangolo__fastapi/.github/workflows/create-draft-release.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/tiangolo__fastapi/.github/workflows
+copying benchmarks/workflows/tiangolo__fastapi/.github/workflows/deploy-docs.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/tiangolo__fastapi/.github/workflows
+copying benchmarks/workflows/tiangolo__fastapi/.github/workflows/detect-conflicts.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/tiangolo__fastapi/.github/workflows
+copying benchmarks/workflows/tiangolo__fastapi/.github/workflows/guard-dependencies.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/tiangolo__fastapi/.github/workflows
+copying benchmarks/workflows/tiangolo__fastapi/.github/workflows/issue-manager.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/tiangolo__fastapi/.github/workflows
+copying benchmarks/workflows/tiangolo__fastapi/.github/workflows/pre-commit.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/tiangolo__fastapi/.github/workflows
+copying benchmarks/workflows/tiangolo__fastapi/.github/workflows/prepare-release.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/tiangolo__fastapi/.github/workflows
+copying benchmarks/workflows/tiangolo__fastapi/.github/workflows/publish.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/tiangolo__fastapi/.github/workflows
+copying benchmarks/workflows/tiangolo__fastapi/.github/workflows/sponsors.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/tiangolo__fastapi/.github/workflows
+copying benchmarks/workflows/tiangolo__fastapi/.github/workflows/test-redistribute.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/tiangolo__fastapi/.github/workflows
+copying benchmarks/workflows/tiangolo__fastapi/.github/workflows/test.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/tiangolo__fastapi/.github/workflows
+copying benchmarks/workflows/tiangolo__fastapi/.github/workflows/topic-repos.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/tiangolo__fastapi/.github/workflows
+copying benchmarks/workflows/tiangolo__fastapi/.github/workflows/translate.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/tiangolo__fastapi/.github/workflows
+copying benchmarks/workflows/tiangolo__fastapi/.github/workflows/zizmor.yml -> ci_cost_guardian-2.0.0/benchmarks/workflows/tiangolo__fastapi/.github/workflows
+copying docs/architecture.md -> ci_cost_guardian-2.0.0/docs
+copying docs/benchmark-findings.md -> ci_cost_guardian-2.0.0/docs
+copying docs/ci-cost-guardian-demo.gif -> ci_cost_guardian-2.0.0/docs
+copying docs/ci-cost-guardian-header.svg -> ci_cost_guardian-2.0.0/docs
+copying docs/usage.md -> ci_cost_guardian-2.0.0/docs
+copying docs/v0.2-spec.md -> ci_cost_guardian-2.0.0/docs
+copying src/ci_cost_guardian/__init__.py -> ci_cost_guardian-2.0.0/src/ci_cost_guardian
+copying src/ci_cost_guardian/cli.py -> ci_cost_guardian-2.0.0/src/ci_cost_guardian
+copying src/ci_cost_guardian/context.py -> ci_cost_guardian-2.0.0/src/ci_cost_guardian
+copying src/ci_cost_guardian/cost_models.py -> ci_cost_guardian-2.0.0/src/ci_cost_guardian
+copying src/ci_cost_guardian/engine.py -> ci_cost_guardian-2.0.0/src/ci_cost_guardian
+copying src/ci_cost_guardian/evidence.py -> ci_cost_guardian-2.0.0/src/ci_cost_guardian
+copying src/ci_cost_guardian/html_report.py -> ci_cost_guardian-2.0.0/src/ci_cost_guardian
+copying src/ci_cost_guardian/i18n.py -> ci_cost_guardian-2.0.0/src/ci_cost_guardian
+copying src/ci_cost_guardian/models.py -> ci_cost_guardian-2.0.0/src/ci_cost_guardian
+copying src/ci_cost_guardian/parser.py -> ci_cost_guardian-2.0.0/src/ci_cost_guardian
+copying src/ci_cost_guardian/patches.py -> ci_cost_guardian-2.0.0/src/ci_cost_guardian
+copying src/ci_cost_guardian/reporter.py -> ci_cost_guardian-2.0.0/src/ci_cost_guardian
+copying src/ci_cost_guardian.egg-info/PKG-INFO -> ci_cost_guardian-2.0.0/src/ci_cost_guardian.egg-info
+copying src/ci_cost_guardian.egg-info/SOURCES.txt -> ci_cost_guardian-2.0.0/src/ci_cost_guardian.egg-info
+copying src/ci_cost_guardian.egg-info/dependency_links.txt -> ci_cost_guardian-2.0.0/src/ci_cost_guardian.egg-info
+copying src/ci_cost_guardian.egg-info/entry_points.txt -> ci_cost_guardian-2.0.0/src/ci_cost_guardian.egg-info
+copying src/ci_cost_guardian.egg-info/requires.txt -> ci_cost_guardian-2.0.0/src/ci_cost_guardian.egg-info
+copying src/ci_cost_guardian.egg-info/top_level.txt -> ci_cost_guardian-2.0.0/src/ci_cost_guardian.egg-info
+copying src/ci_cost_guardian/analyzers/__init__.py -> ci_cost_guardian-2.0.0/src/ci_cost_guardian/analyzers
+copying src/ci_cost_guardian/analyzers/circle.py -> ci_cost_guardian-2.0.0/src/ci_cost_guardian/analyzers
+copying src/ci_cost_guardian/analyzers/gitlab.py -> ci_cost_guardian-2.0.0/src/ci_cost_guardian/analyzers
+copying src/ci_cost_guardian/analyzers/risk.py -> ci_cost_guardian-2.0.0/src/ci_cost_guardian/analyzers
+copying src/ci_cost_guardian/analyzers/waste.py -> ci_cost_guardian-2.0.0/src/ci_cost_guardian/analyzers
+copying src/ci_cost_guardian/analyzers/usage/__init__.py -> ci_cost_guardian-2.0.0/src/ci_cost_guardian/analyzers/usage
+copying src/ci_cost_guardian/data/EXPRESS-LICENSE.txt -> ci_cost_guardian-2.0.0/src/ci_cost_guardian/data
+copying src/ci_cost_guardian/data/demo_express_ci.yml -> ci_cost_guardian-2.0.0/src/ci_cost_guardian/data
+copying src/ci_cost_guardian/pricing/__init__.py -> ci_cost_guardian-2.0.0/src/ci_cost_guardian/pricing
+copying src/ci_cost_guardian/pricing/catalog.py -> ci_cost_guardian-2.0.0/src/ci_cost_guardian/pricing
+copying src/ci_cost_guardian/providers/__init__.py -> ci_cost_guardian-2.0.0/src/ci_cost_guardian/providers
+copying src/ci_cost_guardian/providers/base.py -> ci_cost_guardian-2.0.0/src/ci_cost_guardian/providers
+copying src/ci_cost_guardian/providers/github/__init__.py -> ci_cost_guardian-2.0.0/src/ci_cost_guardian/providers/github
+copying src/ci_cost_guardian/providers/github/billing.py -> ci_cost_guardian-2.0.0/src/ci_cost_guardian/providers/github
+copying src/ci_cost_guardian/providers/github/client.py -> ci_cost_guardian-2.0.0/src/ci_cost_guardian/providers/github
+copying src/ci_cost_guardian/rules/__init__.py -> ci_cost_guardian-2.0.0/src/ci_cost_guardian/rules
+copying src/ci_cost_guardian/rules/artifact.py -> ci_cost_guardian-2.0.0/src/ci_cost_guardian/rules
+copying src/ci_cost_guardian/rules/base.py -> ci_cost_guardian-2.0.0/src/ci_cost_guardian/rules
+copying src/ci_cost_guardian/rules/cache.py -> ci_cost_guardian-2.0.0/src/ci_cost_guardian/rules
+copying src/ci_cost_guardian/rules/concurrency.py -> ci_cost_guardian-2.0.0/src/ci_cost_guardian/rules
+copying src/ci_cost_guardian/rules/installs.py -> ci_cost_guardian-2.0.0/src/ci_cost_guardian/rules
+copying src/ci_cost_guardian/rules/matrix.py -> ci_cost_guardian-2.0.0/src/ci_cost_guardian/rules
+copying src/ci_cost_guardian/rules/overlap.py -> ci_cost_guardian-2.0.0/src/ci_cost_guardian/rules
+copying src/ci_cost_guardian/rules/pinning.py -> ci_cost_guardian-2.0.0/src/ci_cost_guardian/rules
+copying src/ci_cost_guardian/rules/runner.py -> ci_cost_guardian-2.0.0/src/ci_cost_guardian/rules
+copying src/ci_cost_guardian/rules/timeout.py -> ci_cost_guardian-2.0.0/src/ci_cost_guardian/rules
+copying tests/conftest.py -> ci_cost_guardian-2.0.0/tests
+copying tests/test_action.py -> ci_cost_guardian-2.0.0/tests
+copying tests/test_audit_fixes.py -> ci_cost_guardian-2.0.0/tests
+copying tests/test_circle_install.py -> ci_cost_guardian-2.0.0/tests
+copying tests/test_cli_style.py -> ci_cost_guardian-2.0.0/tests
+copying tests/test_context.py -> ci_cost_guardian-2.0.0/tests
+copying tests/test_contracts.py -> ci_cost_guardian-2.0.0/tests
+copying tests/test_cost_models_and_provider.py -> ci_cost_guardian-2.0.0/tests
+copying tests/test_demo.py -> ci_cost_guardian-2.0.0/tests
+copying tests/test_engine_cli.py -> ci_cost_guardian-2.0.0/tests
+copying tests/test_forges_and_audit.py -> ci_cost_guardian-2.0.0/tests
+copying tests/test_github.py -> ci_cost_guardian-2.0.0/tests
+copying tests/test_hardening.py -> ci_cost_guardian-2.0.0/tests
+copying tests/test_html.py -> ci_cost_guardian-2.0.0/tests
+copying tests/test_new_forges.py -> ci_cost_guardian-2.0.0/tests
+copying tests/test_parser.py -> ci_cost_guardian-2.0.0/tests
+copying tests/test_patches.py -> ci_cost_guardian-2.0.0/tests
+copying tests/test_rules.py -> ci_cost_guardian-2.0.0/tests
+copying tests/test_sarif.py -> ci_cost_guardian-2.0.0/tests
+copying tests/test_terminal.py -> ci_cost_guardian-2.0.0/tests
+copying tests/test_usage.py -> ci_cost_guardian-2.0.0/tests
+copying tests/test_v02_rules_and_pipeline.py -> ci_cost_guardian-2.0.0/tests
+copying tests/test_v1_contracts.py -> ci_cost_guardian-2.0.0/tests
+copying tests/fixtures/sarif-schema-2.1.0.json -> ci_cost_guardian-2.0.0/tests/fixtures
+Writing ci_cost_guardian-2.0.0/setup.cfg
+Creating tar archive
+removing 'ci_cost_guardian-2.0.0' (and everything under it)
+* Building wheel from sdist
+* Creating isolated environment: venv+pip...
+* Installing packages in isolated environment:
+  - setuptools>=77.0.3
+* Getting build dependencies for wheel...
+running egg_info
+writing src/ci_cost_guardian.egg-info/PKG-INFO
+writing dependency_links to src/ci_cost_guardian.egg-info/dependency_links.txt
+writing entry points to src/ci_cost_guardian.egg-info/entry_points.txt
+writing requirements to src/ci_cost_guardian.egg-info/requires.txt
+writing top-level names to src/ci_cost_guardian.egg-info/top_level.txt
+reading manifest file 'src/ci_cost_guardian.egg-info/SOURCES.txt'
+reading manifest template 'MANIFEST.in'
+adding license file 'LICENSE'
+writing manifest file 'src/ci_cost_guardian.egg-info/SOURCES.txt'
+* Installed build dependency versions:
+  - setuptools==84.2.1
+* Building wheel...
+running bdist_wheel
+running build
+running build_py
+creating build/lib/ci_cost_guardian
+copying src/ci_cost_guardian/reporter.py -> build/lib/ci_cost_guardian
+copying src/ci_cost_guardian/patches.py -> build/lib/ci_cost_guardian
+copying src/ci_cost_guardian/parser.py -> build/lib/ci_cost_guardian
+copying src/ci_cost_guardian/models.py -> build/lib/ci_cost_guardian
+copying src/ci_cost_guardian/i18n.py -> build/lib/ci_cost_guardian
+copying src/ci_cost_guardian/html_report.py -> build/lib/ci_cost_guardian
+copying src/ci_cost_guardian/evidence.py -> build/lib/ci_cost_guardian
+copying src/ci_cost_guardian/engine.py -> build/lib/ci_cost_guardian
+copying src/ci_cost_guardian/cost_models.py -> build/lib/ci_cost_guardian
+copying src/ci_cost_guardian/context.py -> build/lib/ci_cost_guardian
+copying src/ci_cost_guardian/cli.py -> build/lib/ci_cost_guardian
+copying src/ci_cost_guardian/__init__.py -> build/lib/ci_cost_guardian
+creating build/lib/ci_cost_guardian/rules
+copying src/ci_cost_guardian/rules/timeout.py -> build/lib/ci_cost_guardian/rules
+copying src/ci_cost_guardian/rules/runner.py -> build/lib/ci_cost_guardian/rules
+copying src/ci_cost_guardian/rules/pinning.py -> build/lib/ci_cost_guardian/rules
+copying src/ci_cost_guardian/rules/overlap.py -> build/lib/ci_cost_guardian/rules
+copying src/ci_cost_guardian/rules/matrix.py -> build/lib/ci_cost_guardian/rules
+copying src/ci_cost_guardian/rules/installs.py -> build/lib/ci_cost_guardian/rules
+copying src/ci_cost_guardian/rules/concurrency.py -> build/lib/ci_cost_guardian/rules
+copying src/ci_cost_guardian/rules/cache.py -> build/lib/ci_cost_guardian/rules
+copying src/ci_cost_guardian/rules/base.py -> build/lib/ci_cost_guardian/rules
+copying src/ci_cost_guardian/rules/artifact.py -> build/lib/ci_cost_guardian/rules
+copying src/ci_cost_guardian/rules/__init__.py -> build/lib/ci_cost_guardian/rules
+creating build/lib/ci_cost_guardian/providers
+copying src/ci_cost_guardian/providers/base.py -> build/lib/ci_cost_guardian/providers
+copying src/ci_cost_guardian/providers/__init__.py -> build/lib/ci_cost_guardian/providers
+creating build/lib/ci_cost_guardian/pricing
+copying src/ci_cost_guardian/pricing/catalog.py -> build/lib/ci_cost_guardian/pricing
+copying src/ci_cost_guardian/pricing/__init__.py -> build/lib/ci_cost_guardian/pricing
+creating build/lib/ci_cost_guardian/analyzers
+copying src/ci_cost_guardian/analyzers/waste.py -> build/lib/ci_cost_guardian/analyzers
+copying src/ci_cost_guardian/analyzers/risk.py -> build/lib/ci_cost_guardian/analyzers
+copying src/ci_cost_guardian/analyzers/gitlab.py -> build/lib/ci_cost_guardian/analyzers
+copying src/ci_cost_guardian/analyzers/circle.py -> build/lib/ci_cost_guardian/analyzers
+copying src/ci_cost_guardian/analyzers/__init__.py -> build/lib/ci_cost_guardian/analyzers
+creating build/lib/ci_cost_guardian/providers/github
+copying src/ci_cost_guardian/providers/github/client.py -> build/lib/ci_cost_guardian/providers/github
+copying src/ci_cost_guardian/providers/github/billing.py -> build/lib/ci_cost_guardian/providers/github
+copying src/ci_cost_guardian/providers/github/__init__.py -> build/lib/ci_cost_guardian/providers/github
+creating build/lib/ci_cost_guardian/analyzers/usage
+copying src/ci_cost_guardian/analyzers/usage/__init__.py -> build/lib/ci_cost_guardian/analyzers/usage
+running egg_info
+writing src/ci_cost_guardian.egg-info/PKG-INFO
+writing dependency_links to src/ci_cost_guardian.egg-info/dependency_links.txt
+writing entry points to src/ci_cost_guardian.egg-info/entry_points.txt
+writing requirements to src/ci_cost_guardian.egg-info/requires.txt
+writing top-level names to src/ci_cost_guardian.egg-info/top_level.txt
+reading manifest file 'src/ci_cost_guardian.egg-info/SOURCES.txt'
+reading manifest template 'MANIFEST.in'
+adding license file 'LICENSE'
+writing manifest file 'src/ci_cost_guardian.egg-info/SOURCES.txt'
+creating build/lib/ci_cost_guardian/data
+copying src/ci_cost_guardian/data/demo_express_ci.yml -> build/lib/ci_cost_guardian/data
+copying src/ci_cost_guardian/data/EXPRESS-LICENSE.txt -> build/lib/ci_cost_guardian/data
+installing to build/bdist.linux-x86_64/wheel
+running install
+running install_lib
+creating build/bdist.linux-x86_64/wheel
+creating build/bdist.linux-x86_64/wheel/ci_cost_guardian
+creating build/bdist.linux-x86_64/wheel/ci_cost_guardian/data
+copying build/lib/ci_cost_guardian/data/EXPRESS-LICENSE.txt -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian/data
+copying build/lib/ci_cost_guardian/data/demo_express_ci.yml -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian/data
+creating build/bdist.linux-x86_64/wheel/ci_cost_guardian/analyzers
+creating build/bdist.linux-x86_64/wheel/ci_cost_guardian/analyzers/usage
+copying build/lib/ci_cost_guardian/analyzers/usage/__init__.py -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian/analyzers/usage
+copying build/lib/ci_cost_guardian/analyzers/__init__.py -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian/analyzers
+copying build/lib/ci_cost_guardian/analyzers/circle.py -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian/analyzers
+copying build/lib/ci_cost_guardian/analyzers/gitlab.py -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian/analyzers
+copying build/lib/ci_cost_guardian/analyzers/risk.py -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian/analyzers
+copying build/lib/ci_cost_guardian/analyzers/waste.py -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian/analyzers
+creating build/bdist.linux-x86_64/wheel/ci_cost_guardian/pricing
+copying build/lib/ci_cost_guardian/pricing/__init__.py -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian/pricing
+copying build/lib/ci_cost_guardian/pricing/catalog.py -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian/pricing
+creating build/bdist.linux-x86_64/wheel/ci_cost_guardian/providers
+creating build/bdist.linux-x86_64/wheel/ci_cost_guardian/providers/github
+copying build/lib/ci_cost_guardian/providers/github/__init__.py -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian/providers/github
+copying build/lib/ci_cost_guardian/providers/github/billing.py -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian/providers/github
+copying build/lib/ci_cost_guardian/providers/github/client.py -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian/providers/github
+copying build/lib/ci_cost_guardian/providers/__init__.py -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian/providers
+copying build/lib/ci_cost_guardian/providers/base.py -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian/providers
+creating build/bdist.linux-x86_64/wheel/ci_cost_guardian/rules
+copying build/lib/ci_cost_guardian/rules/__init__.py -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian/rules
+copying build/lib/ci_cost_guardian/rules/artifact.py -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian/rules
+copying build/lib/ci_cost_guardian/rules/base.py -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian/rules
+copying build/lib/ci_cost_guardian/rules/cache.py -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian/rules
+copying build/lib/ci_cost_guardian/rules/concurrency.py -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian/rules
+copying build/lib/ci_cost_guardian/rules/installs.py -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian/rules
+copying build/lib/ci_cost_guardian/rules/matrix.py -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian/rules
+copying build/lib/ci_cost_guardian/rules/overlap.py -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian/rules
+copying build/lib/ci_cost_guardian/rules/pinning.py -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian/rules
+copying build/lib/ci_cost_guardian/rules/runner.py -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian/rules
+copying build/lib/ci_cost_guardian/rules/timeout.py -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian/rules
+copying build/lib/ci_cost_guardian/__init__.py -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian
+copying build/lib/ci_cost_guardian/cli.py -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian
+copying build/lib/ci_cost_guardian/context.py -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian
+copying build/lib/ci_cost_guardian/cost_models.py -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian
+copying build/lib/ci_cost_guardian/engine.py -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian
+copying build/lib/ci_cost_guardian/evidence.py -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian
+copying build/lib/ci_cost_guardian/html_report.py -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian
+copying build/lib/ci_cost_guardian/i18n.py -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian
+copying build/lib/ci_cost_guardian/models.py -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian
+copying build/lib/ci_cost_guardian/parser.py -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian
+copying build/lib/ci_cost_guardian/patches.py -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian
+copying build/lib/ci_cost_guardian/reporter.py -> build/bdist.linux-x86_64/wheel/./ci_cost_guardian
+running install_egg_info
+Copying src/ci_cost_guardian.egg-info to build/bdist.linux-x86_64/wheel/./ci_cost_guardian-2.0.0-py3.12.egg-info
+running install_scripts
+creating build/bdist.linux-x86_64/wheel/ci_cost_guardian-2.0.0.dist-info/WHEEL
+creating '/workspace/scratch/74d0a36be3be/v2/dist/.tmp-da5vkv24/ci_cost_guardian-2.0.0-py3-none-any.whl' and adding 'build/bdist.linux-x86_64/wheel' to it
+adding 'ci_cost_guardian/__init__.py'
+adding 'ci_cost_guardian/cli.py'
+adding 'ci_cost_guardian/context.py'
+adding 'ci_cost_guardian/cost_models.py'
+adding 'ci_cost_guardian/engine.py'
+adding 'ci_cost_guardian/evidence.py'
+adding 'ci_cost_guardian/html_report.py'
+adding 'ci_cost_guardian/i18n.py'
+adding 'ci_cost_guardian/models.py'
+adding 'ci_cost_guardian/parser.py'
+adding 'ci_cost_guardian/patches.py'
+adding 'ci_cost_guardian/reporter.py'
+adding 'ci_cost_guardian/analyzers/__init__.py'
+adding 'ci_cost_guardian/analyzers/circle.py'
+adding 'ci_cost_guardian/analyzers/gitlab.py'
+adding 'ci_cost_guardian/analyzers/risk.py'
+adding 'ci_cost_guardian/analyzers/waste.py'
+adding 'ci_cost_guardian/analyzers/usage/__init__.py'
+adding 'ci_cost_guardian/data/EXPRESS-LICENSE.txt'
+adding 'ci_cost_guardian/data/demo_express_ci.yml'
+adding 'ci_cost_guardian/pricing/__init__.py'
+adding 'ci_cost_guardian/pricing/catalog.py'
+adding 'ci_cost_guardian/providers/__init__.py'
+adding 'ci_cost_guardian/providers/base.py'
+adding 'ci_cost_guardian/providers/github/__init__.py'
+adding 'ci_cost_guardian/providers/github/billing.py'
+adding 'ci_cost_guardian/providers/github/client.py'
+adding 'ci_cost_guardian/rules/__init__.py'
+adding 'ci_cost_guardian/rules/artifact.py'
+adding 'ci_cost_guardian/rules/base.py'
+adding 'ci_cost_guardian/rules/cache.py'
+adding 'ci_cost_guardian/rules/concurrency.py'
+adding 'ci_cost_guardian/rules/installs.py'
+adding 'ci_cost_guardian/rules/matrix.py'
+adding 'ci_cost_guardian/rules/overlap.py'
+adding 'ci_cost_guardian/rules/pinning.py'
+adding 'ci_cost_guardian/rules/runner.py'
+adding 'ci_cost_guardian/rules/timeout.py'
+adding 'ci_cost_guardian-2.0.0.dist-info/licenses/LICENSE'
+adding 'ci_cost_guardian-2.0.0.dist-info/METADATA'
+adding 'ci_cost_guardian-2.0.0.dist-info/WHEEL'
+adding 'ci_cost_guardian-2.0.0.dist-info/entry_points.txt'
+adding 'ci_cost_guardian-2.0.0.dist-info/top_level.txt'
+adding 'ci_cost_guardian-2.0.0.dist-info/RECORD'
+removing build/bdist.linux-x86_64/wheel
+Successfully built ci_cost_guardian-2.0.0.tar.gz and ci_cost_guardian-2.0.0-py3-none-any.whl
+
+[exit 0]
+
+$ ci-cost-guardian demo
+CI Cost Guardian v2.0.0  ·  offline  ·  read-only  ·  1 workflow  ·  7 findings  ·  0 errors
+/workspace/scratch/74d0a36be3be/checks2/runtime/lib/python3.12/site-packages/ci_cost_guardian/data/demo_express_ci.yml:47  CCG006  medium  risk=moderate  Pull request matrix has 18 combinations and no path filter
+/workspace/scratch/74d0a36be3be/checks2/runtime/lib/python3.12/site-packages/ci_cost_guardian/data/demo_express_ci.yml:26  CCG003  low  risk=safe  jobs.lint has no `timeout-minutes`
+/workspace/scratch/74d0a36be3be/checks2/runtime/lib/python3.12/site-packages/ci_cost_guardian/data/demo_express_ci.yml:44  CCG003  low  risk=safe  jobs.test has no `timeout-minutes`
+/workspace/scratch/74d0a36be3be/checks2/runtime/lib/python3.12/site-packages/ci_cost_guardian/data/demo_express_ci.yml:89  CCG003  low  risk=safe  jobs.coverage has no `timeout-minutes`
+/workspace/scratch/74d0a36be3be/checks2/runtime/lib/python3.12/site-packages/ci_cost_guardian/data/demo_express_ci.yml:39  CCG009  low  risk=safe  Install does not explicitly enforce the lockfile
+/workspace/scratch/74d0a36be3be/checks2/runtime/lib/python3.12/site-packages/ci_cost_guardian/data/demo_express_ci.yml:71  CCG009  low  risk=safe  Install does not explicitly enforce the lockfile
+/workspace/scratch/74d0a36be3be/checks2/runtime/lib/python3.12/site-packages/ci_cost_guardian/data/demo_express_ci.yml:26  CCG007  low  risk=safe  Repeated node setup without explicit caching (2 affected)
+
+[exit 0]
+
+$ ci-cost-guardian demo --lang pt-BR
+CI Cost Guardian v2.0.0  ·  offline  ·  somente leitura  ·  1 workflow  ·  7 achados  ·  0 erros
+/workspace/scratch/74d0a36be3be/checks2/runtime/lib/python3.12/site-packages/ci_cost_guardian/data/demo_express_ci.yml:47  CCG006  medium  risco=moderate  Matriz de 18 combinações em PR sem filtro de paths
+/workspace/scratch/74d0a36be3be/checks2/runtime/lib/python3.12/site-packages/ci_cost_guardian/data/demo_express_ci.yml:26  CCG003  low  risco=safe  jobs.lint sem campo `timeout-minutes`
+/workspace/scratch/74d0a36be3be/checks2/runtime/lib/python3.12/site-packages/ci_cost_guardian/data/demo_express_ci.yml:44  CCG003  low  risco=safe  jobs.test sem campo `timeout-minutes`
+/workspace/scratch/74d0a36be3be/checks2/runtime/lib/python3.12/site-packages/ci_cost_guardian/data/demo_express_ci.yml:89  CCG003  low  risco=safe  jobs.coverage sem campo `timeout-minutes`
+/workspace/scratch/74d0a36be3be/checks2/runtime/lib/python3.12/site-packages/ci_cost_guardian/data/demo_express_ci.yml:39  CCG009  low  risco=safe  Instalação sem exigência explícita do lockfile
+/workspace/scratch/74d0a36be3be/checks2/runtime/lib/python3.12/site-packages/ci_cost_guardian/data/demo_express_ci.yml:71  CCG009  low  risco=safe  Instalação sem exigência explícita do lockfile
+/workspace/scratch/74d0a36be3be/checks2/runtime/lib/python3.12/site-packages/ci_cost_guardian/data/demo_express_ci.yml:26  CCG007  low  risco=safe  Setup repetido de 'node' sem cache em 2 job(s)
+
+[exit 0]
+
+$ ci-cost-guardian demo --patch
+--- a/demo_express_ci.yml
++++ b/demo_express_ci.yml
+@@ -24,6 +24,7 @@
+ 
+ jobs:
+   lint:
++    timeout-minutes: 60
+     name: Lint
+     runs-on: ubuntu-latest
+     steps:
+@@ -42,6 +43,7 @@
+         run: npm run lint
+ 
+   test:
++    timeout-minutes: 60
+     strategy:
+       fail-fast: false
+       matrix:
+@@ -87,6 +89,7 @@
+           retention-days: 1
+ 
+   coverage:
++    timeout-minutes: 60
+     needs: test
+     runs-on: ubuntu-latest
+     permissions:
+
+[stderr]
+CCG009 — Skipped. No safe automatic edit.
+CCG009 — Skipped. No safe automatic edit.
+CCG006 — Skipped. No safe automatic edit.
+CCG007 — Skipped. No safe automatic edit.
+
+[exit 0]
+
+$ ci-cost-guardian demo --format html
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; script-src 'sha256-v7KV7u4PVeamI4gs7yxiVb7gScnwi64HJDKaJLnHcH4='">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CI Cost Guardian · /workspace/scratch/74d0a36be3be/checks2/runtime/lib/python3.12/site-packages/ci_cost_guardian/data/demo_express_ci.yml</title><style>
+:root{color-scheme:dark;--gold:#e0af68;--blue:#7dcfff;--green:#9ece6a;--muted:#b2bdd5}
+*{box-sizing:border-box}body{margin:auto;padding:32px 5%;max-width:1120px;background:#0f111a;color:#e4e8f5;font:1rem/1.55 system-ui,sans-serif;overflow-wrap:anywhere}
+header{border-top:3px solid var(--gold);padding-top:18px}header div,.tags,nav{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+h1{font-size:clamp(1.6rem,4vw,2.5rem);margin:0;letter-spacing:-.04em}small,footer,.muted{color:var(--muted)}
+header b{margin-left:auto;color:var(--green)}h2,summary{color:var(--blue);font:600 1rem/1.6 monospace}
+h2{margin-top:2em}h3{margin:12px 0;font-size:1.18rem}h4{margin-bottom:0;color:var(--gold)}
+.tags strong{color:var(--gold)}.tags span,nav,article,.error{background:#161926;border:1px solid #33394c;border-radius:10px;padding:6px 12px}
+.tags{margin:12px 0}.error,[data-severity=high] strong{color:#ff999a}article,nav{padding:18px;margin:12px 0}
+article{border-left:3px solid var(--blue)}article[data-severity=medium]{border-left-color:var(--gold)}article[data-severity=high]{border-left-color:#ff999a}
+pre{background:#0f111a;overflow:auto;border-radius:6px;padding:12px;line-height:1.65}pre span{color:var(--blue);user-select:none}
+button,input,select{padding:8px 12px;border:1px solid #65718a;background:#0f111a;border-radius:6px;font:inherit;color:inherit;max-width:100%}
+button,summary{cursor:pointer}button[aria-pressed=true]{background:var(--gold);color:#0f111a}input{flex:1;min-width:10ch}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px}footer{padding:22px 0}ol,ul{margin-top:4px}[hidden]{display:none!important}
+</style></head>
+<body><header><div><h1>CI Cost Guardian</h1><small>v2.0.0</small>
+<b>● Offline · Read-only</b></div>
+<p>/workspace/scratch/74d0a36be3be/checks2/runtime/lib/python3.12/site-packages/ci_cost_guardian/data/demo_express_ci.yml</p>
+<div class="tags"><span>1 workflows</span>
+<span>7 findings</span><span>0 errors</span>
+<span>YAML · 6.87 ms</span></div></header>
+<div class="tags"><strong>Severity</strong><span>high 0</span><span>medium 1</span><span>low 6</span><span>info 0</span></div>
+<div class="tags"><strong>Change risk</strong><span>high 0</span><span>moderate 1</span><span>safe 6</span></div>
+<nav hidden><button value="" aria-pressed="true">All</button>
+<button value="high" aria-pressed="false">high</button>
+<button value="medium" aria-pressed="false">medium</button>
+<button value="low" aria-pressed="false">low</button>
+<button value="info" aria-pressed="false">info</button>
+<select aria-label="Rule"><option value="">All rules</option>
+<option>CCG003</option>
+<option>CCG006</option>
+<option>CCG007</option>
+<option>CCG009</option>
+</select><input type="search" aria-label="Search" placeholder="Search"><output aria-live="polite"></output></nav><main>
+<section><h2>/workspace/scratch/74d0a36be3be/checks2/runtime/lib/python3.12/site-packages/ci_cost_guardian/data/demo_express_ci.yml</h2>
+<article data-rule="CCG003" data-severity="low"><div class="tags"><strong>CCG003</strong><span>low</span><span>Change risk · safe</span></div><h3>Job has no explicit timeout</h3><small>jobs.lint · L26</small><p>A stalled job can run until the platform limit. GitHub Actions normally defaults to 360 minutes. This check cannot establish waste.</p><p class="muted">jobs.lint has no `timeout-minutes`</p><pre><code><span>  26 │ </span>  lint:
+<span>  27 │ </span>    name: Lint
+<span>  28 │ </span>    runs-on: ubuntu-latest
+<span>  29 │ </span>    steps:
+<span>  30 │ </span>      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+<span>  31 │ </span>        with:
+<span>  32 │ </span>          persist-credentials: false
+<span>  33 │ </span>      - name: Setup Node.js
+<span>  34 │ </span>        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+<span>  35 │ </span>        with:
+<span>  36 │ </span>          node-version: &#x27;lts/*&#x27;
+<span>  37 │ </span>
+<span>  38 │ </span>      - name: Install dependencies
+<span>  39 │ </span>        run: npm install --ignore-scripts --include=dev</code></pre><h4>Suggestion</h4><p>Set `timeout-minutes` above the job’s normal duration, for example `timeout-minutes: 15` for a short job.</p><p>Short limits can interrupt legitimate work during slow runs.</p><h4>Verify</h4><ol><li>Check recent job durations and leave headroom for slower runs.</li></ol><details open><summary>Assumptions</summary><ul><li>The YAML contains no historical duration. The usual GitHub Actions job timeout is 360 minutes.</li></ul></details></article>
+<article data-rule="CCG003" data-severity="low"><div class="tags"><strong>CCG003</strong><span>low</span><span>Change risk · safe</span></div><h3>Job has no explicit timeout</h3><small>jobs.test · L44</small><p>A stalled job can run until the platform limit. GitHub Actions normally defaults to 360 minutes. This check cannot establish waste.</p><p class="muted">jobs.test has no `timeout-minutes`</p><pre><code><span>  44 │ </span>  test:
+<span>  45 │ </span>    strategy:
+<span>  46 │ </span>      fail-fast: false
+<span>  47 │ </span>      matrix:
+<span>  48 │ </span>        os: [ubuntu-latest, windows-latest]
+<span>  49 │ </span>        node-version: [18, 19, 20, 21, 22, 23, 24, 25, 26]
+<span>  50 │ </span>        # Node.js release schedule: https://nodejs.org/en/about/releases/
+<span>  51 │ </span>
+<span>  52 │ </span>    name: Node.js ${{ matrix.node-version }} - ${{matrix.os}}
+<span>  53 │ </span>
+<span>  54 │ </span>    runs-on: ${{ matrix.os }}
+<span>  55 │ </span>    steps:
+<span>  56 │ </span>      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+<span>  57 │ </span>        with:
+<span>  58 │ </span>          persist-credentials: false</code></pre><h4>Suggestion</h4><p>Set `timeout-minutes` above the job’s normal duration, for example `timeout-minutes: 15` for a short job.</p><p>Short limits can interrupt legitimate work during slow runs.</p><h4>Verify</h4><ol><li>Check recent job durations and leave headroom for slower runs.</li></ol><details open><summary>Assumptions</summary><ul><li>The YAML contains no historical duration. The usual GitHub Actions job timeout is 360 minutes.</li></ul></details></article>
+<article data-rule="CCG003" data-severity="low"><div class="tags"><strong>CCG003</strong><span>low</span><span>Change risk · safe</span></div><h3>Job has no explicit timeout</h3><small>jobs.coverage · L89</small><p>A stalled job can run until the platform limit. GitHub Actions normally defaults to 360 minutes. This check cannot establish waste.</p><p class="muted">jobs.coverage has no `timeout-minutes`</p><pre><code><span>  89 │ </span>  coverage:
+<span>  90 │ </span>    needs: test
+<span>  91 │ </span>    runs-on: ubuntu-latest
+<span>  92 │ </span>    permissions:
+<span>  93 │ </span>      contents: read
+<span>  94 │ </span>      checks: write
+<span>  95 │ </span>    steps:
+<span>  96 │ </span>      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+<span>  97 │ </span>        with:
+<span>  98 │ </span>          persist-credentials: false
+<span>  99 │ </span>
+<span> 100 │ </span>      - name: Install lcov
+<span> 101 │ </span>        shell: bash
+<span> 102 │ </span>        run: sudo apt-get -y install lcov</code></pre><h4>Suggestion</h4><p>Set `timeout-minutes` above the job’s normal duration, for example `timeout-minutes: 15` for a short job.</p><p>Short limits can interrupt legitimate work during slow runs.</p><h4>Verify</h4><ol><li>Check recent job durations and leave headroom for slower runs.</li></ol><details open><summary>Assumptions</summary><ul><li>The YAML contains no historical duration. The usual GitHub Actions job timeout is 360 minutes.</li></ul></details></article>
+<article data-rule="CCG009" data-severity="low"><div class="tags"><strong>CCG009</strong><span>low</span><span>Change risk · safe</span></div><h3>Install does not explicitly enforce the lockfile</h3><small>jobs.lint.steps.2.run · L39</small><p>An install may update dependency resolutions when the manifest and lockfile disagree.</p><p class="muted">npm · Install does not explicitly enforce the lockfile</p><pre><code><span>  39 │ </span>        run: npm install --ignore-scripts --include=dev</code></pre><h4>Suggestion</h4><p>With a committed lockfile, consider npm ci.</p><p>Strict installs can fail on a stale lockfile.</p><h4>Verify</h4><ol><li>Check the package manager version and commit the matching lockfile.</li><li>Compare a clean install and test run on a branch.</li></ol><details open><summary>Assumptions</summary><ul><li>Package manager defaults, configuration and lockfile contents are unknown. No dependency drift was measured.</li></ul></details></article>
+<article data-rule="CCG009" data-severity="low"><div class="tags"><strong>CCG009</strong><span>low</span><span>Change risk · safe</span></div><h3>Install does not explicitly enforce the lockfile</h3><small>jobs.test.steps.3.run · L71</small><p>An install may update dependency resolutions when the manifest and lockfile disagree.</p><p class="muted">npm · Install does not explicitly enforce the lockfile</p><pre><code><span>  71 │ </span>        run: npm install</code></pre><h4>Suggestion</h4><p>With a committed lockfile, consider npm ci.</p><p>Strict installs can fail on a stale lockfile.</p><h4>Verify</h4><ol><li>Check the package manager version and commit the matching lockfile.</li><li>Compare a clean install and test run on a branch.</li></ol><details open><summary>Assumptions</summary><ul><li>Package manager defaults, configuration and lockfile contents are unknown. No dependency drift was measured.</li></ul></details></article>
+<article data-rule="CCG006" data-severity="medium"><div class="tags"><strong>CCG006</strong><span>medium</span><span>Change risk · moderate</span></div><h3>Pull request matrix has 18 combinations and no path filter</h3><small>jobs.test.strategy.matrix · L47</small><p>Documentation-only changes can trigger the entire compatibility matrix.</p><p class="muted">Job &#x27;test&#x27; defines 18 static combinations on pull requests without a path filter.</p><pre><code><span>  47 │ </span>      matrix:
+<span>  48 │ </span>        os: [ubuntu-latest, windows-latest]
+<span>  49 │ </span>        node-version: [18, 19, 20, 21, 22, 23, 24, 25, 26]
+<span>  50 │ </span>        # Node.js release schedule: https://nodejs.org/en/about/releases/
+<span>  51 │ </span>
+<span>  52 │ </span>    name: Node.js ${{ matrix.node-version }} - ${{matrix.os}}</code></pre><h4>Suggestion</h4><p>Consider `paths-ignore` under `on.pull_request` for unrelated files or a path check before expensive jobs. Preserve the matrix axes.</p><p>A required workflow skipped by `paths-ignore` can leave the required check pending and block merges.</p><h4>Verify</h4><ol><li>Check whether branch protection requires this workflow.</li><li>For required checks, keep the workflow running and gate expensive jobs inside it.</li></ol><details open><summary>Assumptions</summary><ul><li>The share of documentation-only pull requests is unknown.</li><li>Check for required status checks before adding `paths-ignore`.</li></ul></details></article>
+<article data-rule="CCG007" data-severity="low"><div class="tags"><strong>CCG007</strong><span>low</span><span>Change risk · safe</span></div><h3>Repeated node setup without explicit caching (2 affected)</h3><small>jobs (lint, test) · L26</small><p>Multiple jobs use this ecosystem. The listed jobs have no recognized explicit cache configuration.</p><p class="muted">2 of 2 jobs using node lack explicit caching: lint, test.</p><pre><code><span>  26 │ </span>  lint:
+<span>  27 │ </span>    name: Lint
+<span>  28 │ </span>    runs-on: ubuntu-latest
+<span>  29 │ </span>    steps:
+<span>  30 │ </span>      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+<span>  31 │ </span>        with:
+<span>  32 │ </span>          persist-credentials: false
+<span>  33 │ </span>      - name: Setup Node.js
+<span>  34 │ </span>        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+<span>  35 │ </span>        with:
+<span>  36 │ </span>          node-version: &#x27;lts/*&#x27;
+<span>  37 │ </span>
+<span>  38 │ </span>      - name: Install dependencies
+<span>  39 │ </span>        run: npm install --ignore-scripts --include=dev</code></pre><pre><code><span>  44 │ </span>  test:
+<span>  45 │ </span>    strategy:
+<span>  46 │ </span>      fail-fast: false
+<span>  47 │ </span>      matrix:
+<span>  48 │ </span>        os: [ubuntu-latest, windows-latest]
+<span>  49 │ </span>        node-version: [18, 19, 20, 21, 22, 23, 24, 25, 26]
+<span>  50 │ </span>        # Node.js release schedule: https://nodejs.org/en/about/releases/
+<span>  51 │ </span>
+<span>  52 │ </span>    name: Node.js ${{ matrix.node-version }} - ${{matrix.os}}
+<span>  53 │ </span>
+<span>  54 │ </span>    runs-on: ${{ matrix.os }}
+<span>  55 │ </span>    steps:
+<span>  56 │ </span>      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+<span>  57 │ </span>        with:
+<span>  58 │ </span>          persist-credentials: false</code></pre><h4>Suggestion</h4><p>Enable native node caching or configure `actions/cache` for lint, test. Keep jobs separate for isolation and parallelism.</p><p>A weak cache key can restore stale dependencies. Preserve job isolation and parallelism.</p><h4>Verify</h4><ol><li>Include the lockfile hash in the cache key.</li><li>Check the second run for a cache hit.</li></ol><details open><summary>Assumptions</summary><ul><li>External scripts and remote reusable workflows are outside this scan.</li><li>Cache value depends on dependency size and hit rate.</li></ul></details></article>
+</section>
+</main><footer>Static analysis cannot establish spend or savings.</footer><script>
+const nav=document.querySelector('nav'), search=nav.querySelector('input'), rule=nav.querySelector('select');
+let severity='';
+function filter(){
+  let count=0;
+  for(const group of document.querySelectorAll('main section')){
+    let visible=false;
+    for(const card of group.querySelectorAll('article')){
+      card.hidden = !!((severity && card.dataset.severity!==severity) ||
+        (rule.value && card.dataset.rule!==rule.value) ||
+        !(group.querySelector('h2').textContent+' '+card.textContent).toLowerCase().includes(search.value.trim().toLowerCase()));
+      if(!card.hidden){visible=true;count++;}
+    }
+    group.hidden=!visible;
+  }
+  nav.querySelector('output').textContent=count+' / '+document.querySelectorAll('article').length;
+}
+for(const b of nav.querySelectorAll('button')) b.onclick=()=>{
+  severity=b.value;
+  for(const other of nav.querySelectorAll('button')) other.setAttribute('aria-pressed',String(b===other));
+  filter();
+};
+rule.onchange=filter;search.oninput=filter;filter();nav.hidden=false;
+</script></body></html>
+
+[exit 0]
+
+$ ci-cost-guardian demo --format sarif
+{
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "CI Cost Guardian",
+          "rules": [
+            {
+              "id": "CCG003",
+              "shortDescription": {
+                "text": "Aviso preventivo quando `timeout-minutes` não está definido no job."
+              }
+            },
+            {
+              "id": "CCG006",
+              "shortDescription": {
+                "text": "Detecta matrizes com >= 4 combinações em pull_request sem filtro de paths."
+              }
+            },
+            {
+              "id": "CCG007",
+              "shortDescription": {
+                "text": "Detecta setup repetido de dependências entre jobs sem uso de cache."
+              }
+            },
+            {
+              "id": "CCG009",
+              "shortDescription": {
+                "text": "Project install lacks explicit lockfile enforcement."
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "CCG003",
+          "ruleIndex": 0,
+          "level": "note",
+          "message": {
+            "text": "Job sem `timeout-minutes` definido\nPor padrão, o GitHub Actions usa `timeout-minutes: 360` (6 horas) para jobs em runners padrão e self-hosted. Este é um aviso preventivo, não prova de desperdício atual.\nSugestão: Defina `timeout-minutes` compatível com o tempo esperado do job (ex.: `timeout-minutes: 15`) para evitar consumo prolongado em travamentos."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "scratch/74d0a36be3be/checks2/runtime/lib/python3.12/site-packages/ci_cost_guardian/data/demo_express_ci.yml"
+                },
+                "region": {
+                  "startLine": 26
+                }
+              }
+            }
+          ],
+          "properties": {
+            "severity": "low",
+            "confidence": "high",
+            "changeRisk": "safe",
+            "yamlPath": "jobs.lint"
+          }
+        },
+        {
+          "ruleId": "CCG003",
+          "ruleIndex": 0,
+          "level": "note",
+          "message": {
+            "text": "Job sem `timeout-minutes` definido\nPor padrão, o GitHub Actions usa `timeout-minutes: 360` (6 horas) para jobs em runners padrão e self-hosted. Este é um aviso preventivo, não prova de desperdício atual.\nSugestão: Defina `timeout-minutes` compatível com o tempo esperado do job (ex.: `timeout-minutes: 15`) para evitar consumo prolongado em travamentos."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "scratch/74d0a36be3be/checks2/runtime/lib/python3.12/site-packages/ci_cost_guardian/data/demo_express_ci.yml"
+                },
+                "region": {
+                  "startLine": 44
+                }
+              }
+            }
+          ],
+          "properties": {
+            "severity": "low",
+            "confidence": "high",
+            "changeRisk": "safe",
+            "yamlPath": "jobs.test"
+          }
+        },
+        {
+          "ruleId": "CCG003",
+          "ruleIndex": 0,
+          "level": "note",
+          "message": {
+            "text": "Job sem `timeout-minutes` definido\nPor padrão, o GitHub Actions usa `timeout-minutes: 360` (6 horas) para jobs em runners padrão e self-hosted. Este é um aviso preventivo, não prova de desperdício atual.\nSugestão: Defina `timeout-minutes` compatível com o tempo esperado do job (ex.: `timeout-minutes: 15`) para evitar consumo prolongado em travamentos."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "scratch/74d0a36be3be/checks2/runtime/lib/python3.12/site-packages/ci_cost_guardian/data/demo_express_ci.yml"
+                },
+                "region": {
+                  "startLine": 89
+                }
+              }
+            }
+          ],
+          "properties": {
+            "severity": "low",
+            "confidence": "high",
+            "changeRisk": "safe",
+            "yamlPath": "jobs.coverage"
+          }
+        },
+        {
+          "ruleId": "CCG009",
+          "ruleIndex": 3,
+          "level": "note",
+          "message": {
+            "text": "Instalação sem exigência explícita do lockfile\nA instalação pode alterar as versões resolvidas quando o manifesto diverge do lockfile.\nSugestão: Com o lockfile versionado, avalie npm ci."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "scratch/74d0a36be3be/checks2/runtime/lib/python3.12/site-packages/ci_cost_guardian/data/demo_express_ci.yml"
+                },
+                "region": {
+                  "startLine": 39
+                }
+              }
+            }
+          ],
+          "properties": {
+            "severity": "low",
+            "confidence": "medium",
+            "changeRisk": "safe",
+            "yamlPath": "jobs.lint.steps.2.run"
+          }
+        },
+        {
+          "ruleId": "CCG009",
+          "ruleIndex": 3,
+          "level": "note",
+          "message": {
+            "text": "Instalação sem exigência explícita do lockfile\nA instalação pode alterar as versões resolvidas quando o manifesto diverge do lockfile.\nSugestão: Com o lockfile versionado, avalie npm ci."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "scratch/74d0a36be3be/checks2/runtime/lib/python3.12/site-packages/ci_cost_guardian/data/demo_express_ci.yml"
+                },
+                "region": {
+                  "startLine": 71
+                }
+              }
+            }
+          ],
+          "properties": {
+            "severity": "low",
+            "confidence": "medium",
+            "changeRisk": "safe",
+            "yamlPath": "jobs.test.steps.3.run"
+          }
+        },
+        {
+          "ruleId": "CCG006",
+          "ruleIndex": 1,
+          "level": "warning",
+          "message": {
+            "text": "Matriz de 18 combinações em PR sem filtro de paths\nMatrizes grandes garantem cobertura de compatibilidade, mas sem filtro de caminhos (`paths-ignore` ou filtro por step) toda a matriz executa mesmo em PRs que alteram apenas documentação ou metadados.\nSugestão: Adicione `paths-ignore` (ex.: `docs/**`, `*.md`) em `on.pull_request` ou use `dorny/paths-filter` para pular jobs de código quando não houver alterações relevantes — preservando os eixos da matriz."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "scratch/74d0a36be3be/checks2/runtime/lib/python3.12/site-packages/ci_cost_guardian/data/demo_express_ci.yml"
+                },
+                "region": {
+                  "startLine": 47
+                }
+              }
+            }
+          ],
+          "properties": {
+            "severity": "medium",
+            "confidence": "medium",
+            "changeRisk": "moderate",
+            "yamlPath": "jobs.test.strategy.matrix"
+          }
+        },
+        {
+          "ruleId": "CCG007",
+          "ruleIndex": 2,
+          "level": "note",
+          "message": {
+            "text": "Setup repetido de 'node' sem cache em 2 job(s)\nVários jobs independentes instalam dependências do mesmo ecossistema, mas os jobs apontados não possuem `actions/cache` nem cache nativo na action de setup.\nSugestão: Habilite cache nativo na action de setup de 'node' ou configure `actions/cache` especificamente nos jobs lint, test (mantendo os jobs separados para preservar paralelismo e isolamento)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "scratch/74d0a36be3be/checks2/runtime/lib/python3.12/site-packages/ci_cost_guardian/data/demo_express_ci.yml"
+                },
+                "region": {
+                  "startLine": 26
+                }
+              }
+            }
+          ],
+          "properties": {
+            "severity": "low",
+            "confidence": "medium",
+            "changeRisk": "safe",
+            "yamlPath": "jobs (lint, test)"
+          }
+        }
+      ],
+      "invocations": [
+        {
+          "executionSuccessful": true,
+          "toolExecutionNotifications": []
+        }
+      ]
+    }
+  ]
+}
+
+[exit 0]
+
+$ ci-cost-guardian demo --plain
+/workspace/scratch/74d0a36be3be/checks2/runtime/lib/python3.12/site-packages/ci_cost_guardian/data/demo_express_ci.yml	47	CCG006	medium	moderate	Pull request matrix has 18 combinations and no path filter
+/workspace/scratch/74d0a36be3be/checks2/runtime/lib/python3.12/site-packages/ci_cost_guardian/data/demo_express_ci.yml	26	CCG003	low	safe	jobs.lint has no `timeout-minutes`
+/workspace/scratch/74d0a36be3be/checks2/runtime/lib/python3.12/site-packages/ci_cost_guardian/data/demo_express_ci.yml	44	CCG003	low	safe	jobs.test has no `timeout-minutes`
+/workspace/scratch/74d0a36be3be/checks2/runtime/lib/python3.12/site-packages/ci_cost_guardian/data/demo_express_ci.yml	89	CCG003	low	safe	jobs.coverage has no `timeout-minutes`
+/workspace/scratch/74d0a36be3be/checks2/runtime/lib/python3.12/site-packages/ci_cost_guardian/data/demo_express_ci.yml	39	CCG009	low	safe	Install does not explicitly enforce the lockfile
+/workspace/scratch/74d0a36be3be/checks2/runtime/lib/python3.12/site-packages/ci_cost_guardian/data/demo_express_ci.yml	71	CCG009	low	safe	Install does not explicitly enforce the lockfile
+/workspace/scratch/74d0a36be3be/checks2/runtime/lib/python3.12/site-packages/ci_cost_guardian/data/demo_express_ci.yml	26	CCG007	low	safe	Repeated node setup without explicit caching (2 affected)
+
+[exit 0]

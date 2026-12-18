@@ -1,0 +1,14 @@
+wheel + sdist match v1 ci_cost_guardian/data/demo_express_ci.yml 3230 bytes 12f35fb70dec0859cbcc15a4d03f88736a9976e3768791888a5d63b45ef21626
+wheel + sdist match v1 ci_cost_guardian/data/EXPRESS-LICENSE.txt 1386 bytes 6d04e5ea37a8485ba7497e29de19cb6bb272bf5a203077172f87b126ba2f43e8
+docs/ci-cost-guardian-demo.gif unchanged
+docs/ci-cost-guardian-header.svg unchanged
+['Requires-Dist: PyYAML>=6.0.1']
+ci-cost-guardian demo exit 0 stdout 1458 stderr 0
+ci-cost-guardian demo --lang pt-BR exit 0 stdout 1465 stderr 0
+ci-cost-guardian demo --patch exit 0 stdout 454 stderr 176
+ci-cost-guardian demo --format html exit 0 stdout 15583 stderr 0
+ci-cost-guardian demo --format sarif exit 0 stdout 8769 stderr 0
+ci-cost-guardian demo --plain exit 0 stdout 1297 stderr 0
+SARIF schema, patch, both languages and six-column TSV verified
+Offline Chromium 390px, JavaScript True PASS. External requests 0
+Offline Chromium 390px, JavaScript False PASS. External requests 0

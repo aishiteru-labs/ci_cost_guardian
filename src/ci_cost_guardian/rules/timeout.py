@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ci_cost_guardian.i18n import tr
 from ci_cost_guardian.models import Finding, Job, Workflow
 
 
@@ -29,7 +30,7 @@ class TimeoutRule:
         findings: list[Finding] = []
         for job in workflow.jobs.values():
             # Workflows reutilizáveis (`jobs.<id>.uses`) não aceitam `timeout-minutes`.
-            if job.is_reusable_call:
+            if job.is_reusable_call or not (job.runs_on or job.steps):
                 continue
             if job.timeout_minutes is not None:
                 continue
@@ -46,16 +47,25 @@ class TimeoutRule:
                     file_path=workflow.file_path,
                     location=f"jobs.{job.id}",
                     line_number=job.line_number,
-                    evidence=f"jobs.{job.id} sem campo `timeout-minutes`",
-                    title="Job sem `timeout-minutes` definido",
+                    evidence=tr(
+                        f"jobs.{job.id} has no `timeout-minutes`",
+                        f"jobs.{job.id} sem campo `timeout-minutes`",
+                    ),
+                    title=tr("Job has no explicit timeout", "Job sem `timeout-minutes` definido"),
                     explanation=(
-                        "Por padrão, o GitHub Actions usa `timeout-minutes: 360` (6 horas) para "
-                        "jobs em runners padrão e self-hosted. Este é um aviso preventivo, não prova "
-                        "de desperdício atual."
+                        tr(
+                            "A stalled job can run until the platform limit. GitHub Actions normally defaults to 360 minutes. This check cannot establish waste.",
+                            "Por padrão, o GitHub Actions usa `timeout-minutes: 360` (6 horas) para "
+                            "jobs em runners padrão e self-hosted. Este é um aviso preventivo, não prova "
+                            "de desperdício atual.",
+                        )
                     ),
                     suggestion=(
-                        "Defina `timeout-minutes` compatível com o tempo esperado do job "
-                        "(ex.: `timeout-minutes: 15`) para evitar consumo prolongado em travamentos."
+                        tr(
+                            "Set `timeout-minutes` above the job’s normal duration, for example `timeout-minutes: 15` for a short job.",
+                            "Defina `timeout-minutes` compatível com o tempo esperado do job "
+                            "(ex.: `timeout-minutes: 15`) para evitar consumo prolongado em travamentos.",
+                        )
                     ),
                 )
             )

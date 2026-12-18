@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from ci_cost_guardian.i18n import tr
 from ci_cost_guardian.models import Finding, Job, Workflow
 
 OS_SPECIFIC_HINTS = (
@@ -129,16 +130,28 @@ class OversizedRunnerRule:
                         file_path=workflow.file_path,
                         location=f"jobs.{job.id}",
                         line_number=job.line_number,
-                        evidence=f"runs-on: {label_str} (workflow com gatilho de tags)",
-                        title=f"Runner {label_str} em workflow com gatilho de tags (inconclusivo)",
+                        evidence=tr(
+                            f"runs-on: {label_str} (tag-triggered workflow)",
+                            f"runs-on: {label_str} (workflow com gatilho de tags)",
+                        ),
+                        title=tr(
+                            f"{label_str} in a tag-triggered workflow (inconclusive)",
+                            f"Runner {label_str} em workflow com gatilho de tags (inconclusivo)",
+                        ),
                         explanation=(
-                            "Workflows acionados por `push.tags`/`tags-ignore` frequentemente geram "
-                            "artefatos de release multiplataforma, mas também podem rodar validações. "
-                            "Sem sinais nativos explícitos no YAML, não é possível afirmar desperdício."
+                            tr(
+                                "Tag builds often produce platform-specific releases. The YAML alone cannot establish waste.",
+                                "Workflows acionados por `push.tags`/`tags-ignore` frequentemente geram "
+                                "artefatos de release multiplataforma, mas também podem rodar validações. "
+                                "Sem sinais nativos explícitos no YAML, não é possível afirmar desperdício.",
+                            )
                         ),
                         suggestion=(
-                            "Confirme se este job gera binários ou testes específicos para esse SO; "
-                            "se for uma etapa agnóstica de tag, avalie mover para `ubuntu-latest`."
+                            tr(
+                                "Check for native binaries or tests before trying `ubuntu-latest`.",
+                                "Confirme se este job gera binários ou testes específicos para esse SO; "
+                                "se for uma etapa agnóstica de tag, avalie mover para `ubuntu-latest`.",
+                            )
                         ),
                     )
                 )
@@ -154,15 +167,24 @@ class OversizedRunnerRule:
                     location=f"jobs.{job.id}",
                     line_number=job.line_number,
                     evidence=f"runs-on: {label_str}",
-                    title=f"Runner potencialmente superdimensionado ({label_str})",
+                    title=tr(
+                        f"Potentially oversized runner ({label_str})",
+                        f"Runner potencialmente superdimensionado ({label_str})",
+                    ),
                     explanation=(
-                        "Runners macOS e Windows têm custo por minuto maior que Linux em repositórios "
-                        "privados e não foram encontrados sinais explícitos de dependência de SO no YAML. "
-                        "A ausência de sinais não prova compatibilidade com Linux."
+                        tr(
+                            "The YAML shows no clear OS requirement. Hosted macOS and Windows may cost more per minute than Linux. External scripts may still require them.",
+                            "Runners macOS e Windows têm custo por minuto maior que Linux em repositórios "
+                            "privados e não foram encontrados sinais explícitos de dependência de SO no YAML. "
+                            "A ausência de sinais não prova compatibilidade com Linux.",
+                        )
                     ),
                     suggestion=(
-                        "Confirme se scripts externos ou testes deste job exigem macOS/Windows. "
-                        "Se for agnóstico, avalie migrar para `ubuntu-latest`."
+                        tr(
+                            "Check tests and scripts for native requirements before trying `ubuntu-latest`.",
+                            "Confirme se scripts externos ou testes deste job exigem macOS/Windows. "
+                            "Se for agnóstico, avalie migrar para `ubuntu-latest`.",
+                        )
                     ),
                 )
             )
