@@ -3,6 +3,7 @@
 import json
 import re
 import sys
+from dataclasses import replace
 from decimal import Decimal
 from io import StringIO
 from pathlib import Path
@@ -12,8 +13,11 @@ import pytest
 from ci_cost_guardian.cli import main
 from ci_cost_guardian.cost_models import BilledCost, CostReconciliation
 from ci_cost_guardian.engine import analyze_path
+from ci_cost_guardian.i18n import language
 from ci_cost_guardian.models import AnalysisError, AnalysisReport
 from ci_cost_guardian.reporter import (
+    _width,
+    _wrap,
     format_json_report,
     format_sarif_report,
     format_text_report,
@@ -71,7 +75,8 @@ def test_color_only_changes_presentation(monkeypatch):
     assert "\x1b[38;5;222mMEDIUM\x1b[0m" in colored
     assert ANSI.sub("", colored) == plain
     assert plain.index("CCG006") < plain.index("CCG003")
-    assert "medium 1" in plain and "safe 6" in plain and "moderate 1" in plain
+    assert "1 medium  ·  6 low  ·  0 erros" in plain
+    assert "safe 6" in plain and "moderate 1" in plain
     assert f"{EXPRESS}:47" in plain
     for n, line in enumerate(Path(EXPRESS).read_text(encoding="utf-8").splitlines()[46:49], 47):
         assert f"{n} │{line}" in plain
@@ -139,3 +144,52 @@ def test_usage_respects_color_policy_and_payment_boundary(monkeypatch, flags):
         assert label in section
     assert "líquido USD 0.004" in section
     assert "Efetivamente pago — não informado" in section
+
+
+@pytest.mark.parametrize("columns", [80, 96, 100])
+@pytest.mark.parametrize("lang", ["en", "pt-BR"])
+def test_badges_and_scan_summary(monkeypatch, columns, lang):
+    _terminal(monkeypatch)
+    monkeypatch.setenv("COLUMNS", str(columns))
+    with language(lang):
+        report = analyze_path(EXPRESS)
+        sample = next(f for f in report.findings if f.rule_id == "CCG006")
+        report.findings[:] = [
+            replace(sample, severity=level, line_number=n, title="配置 " * 35)
+            for n, level in enumerate(["info", "medium", "low", "high"], 12345)
+        ]
+        output = format_text_report(report, elapsed_ms=Decimal("12.4"))
+        live = format_text_report(report, with_usage=True, no_color=True)
+    assert "v3.1.0" in output and "offline" in output and "12.4 ms" in output
+    assert "live" in live.splitlines()[0] and "\x1b" not in live
+    assert "--patch" in output and "1 high" in output
+    lines = ANSI.sub("", output).splitlines()
+    assert max(map(_width, lines)) <= columns
+    badges = [line for line in lines if line.startswith("[")]
+    assert [line.split()[0] for line in badges] == ["[HIGH]", "[MEDIUM]", "[LOW]", "[INFO]"]
+    assert len({line.index(sample.rule_id) for line in badges}) == 1
+    assert len({line.index("配置") for line in badges[1:]}) == 1
+
+
+def test_wrap_preserves_wide_clusters():
+    for cluster, cells in [("e\u0301", 1), ("中文", 4), ("👨‍💻", 2), ("🇧🇷", 2), ("مرحبا", 5)]:
+        assert _width(cluster) == cells
+        assert _wrap(cluster * 2, cells) == [cluster, cluster]
+
+
+@pytest.mark.parametrize("flags", [[], ["--no-color"]])
+def test_plain_tty_contract(monkeypatch, flags):
+    terminal = _terminal(monkeypatch)
+    assert main([EXPRESS, "--plain", *flags]) == 0
+    output = terminal.getvalue()
+    assert "\x1b" not in output
+    rows = [row.split("\t") for row in output.splitlines()]
+    assert len(rows) == 7 and all(len(row) == 6 for row in rows)
+    assert rows[0] == [
+        EXPRESS,
+        "47",
+        "CCG006",
+        "medium",
+        "moderate",
+        "Pull request matrix has 18 combinations and no path filter",
+    ]

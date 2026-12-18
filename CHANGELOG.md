@@ -2,6 +2,18 @@
 
 All notable changes to CI Cost Guardian are documented in this file.
 
+## [3.1.0] - 2026-12-18
+
+- Show scan mode, elapsed scan time, aligned severity badges and next steps in terminal reports.
+- Compare forecast scenarios side by side, with runner minute shares, billing status and caveats in English and Brazilian Portuguese.
+
+## [3.0.0] - 2026-12-18
+
+- Resolve GitHub credentials from memory, `GITHUB_TOKEN`, `GH_TOKEN` or GitHub CLI. Public history can run anonymously. Usage reports identify the source only.
+- Authenticated forecasts try repository billing automatically. Use `--no-billing` to skip it. The composite Action accepts `forecast-days` and `no-billing`.
+- Use `--with-usage --repo OWNER/REPO --forecast-days 14` to project 30 days from the last 14 complete UTC days. The lookback accepts 1–90 days in place of explicit dates.
+- Text and JSON separate runner minutes and linear cost scenarios (80%, 100%, 125%) from historical usage and billing. The signed calibration error compares the window subtotal with comparable positive gross billing. It does not change the projection or establish payment.
+
 ## [2.0.0] - 2026-12-17
 
 ### Added

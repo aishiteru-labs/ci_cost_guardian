@@ -6,7 +6,7 @@ import json
 import os
 import shutil
 import sys
-import textwrap
+import unicodedata
 from collections import Counter
 from collections.abc import Mapping
 from dataclasses import fields, is_dataclass
@@ -159,10 +159,10 @@ def format_json_report(report: AnalysisReport) -> str:
 _SEVERITIES = ("high", "medium", "low", "info")
 _PALETTE = {
     "gold": 222,
-    "high": 210,
+    "high": 203,
     "medium": 222,
-    "low": 117,
-    "info": 146,
+    "low": 116,
+    "info": 245,
     "safe": 114,
     "moderate": 222,
     "path": 152,
@@ -170,6 +170,62 @@ _PALETTE = {
 }
 # Never interpret control sequences embedded in untrusted paths, YAML or provider messages.
 _CONTROLS = {i: f"\\x{i:02x}" for i in (*range(32), *range(127, 160)) if i != 9}
+
+
+def _cells(text: str):
+    """Approximate terminal cells for unstyled text, keeping common emoji together."""
+    cluster = ""
+    width = 0
+    for char in text:
+        if unicodedata.category(char) in {"Mn", "Me", "Cf"} or "🏻" <= char <= "🏿":
+            cluster += char
+            if char == "\ufe0f":
+                width = 2
+        elif cluster.endswith("\u200d") or (
+            len(cluster) == 1 and "🇦" <= cluster <= "🇿" and "🇦" <= char <= "🇿"
+        ):
+            cluster += char
+            width = 2
+        else:
+            if cluster:
+                yield cluster, width
+            cluster = char
+            width = 2 if unicodedata.east_asian_width(char) in "WF" else 1
+    if cluster:
+        yield cluster, width
+
+
+def _width(text: str) -> int:
+    return len(text) if text.isascii() else sum(size for _, size in _cells(text))
+
+
+def _wrap(text: str, width: int, *, code: bool = False) -> list[str]:
+    """Wrap before coloring. Keep YAML indentation and never drop long identifiers."""
+    text = text.translate(_CONTROLS).expandtabs(4)
+    if _width(text) <= width:
+        return [text]
+    lines = []
+    line = ""
+    used = 0
+    for word in [text] if code else text.split():
+        size = _width(word)
+        if line and used + 1 + size > width:
+            lines.append(line)
+            line, used = "", 0
+        if size > width:
+            for cluster, cells in _cells(word):
+                if used + cells > width:
+                    lines.append(line)
+                    line, used = "", 0
+                line += cluster
+                used += cells
+        else:
+            if line:
+                line += " "
+                used += 1
+            line += word
+            used += size
+    return [*lines, line]
 
 
 class _Terminal:
@@ -194,20 +250,37 @@ class _Terminal:
             return f"\033[38;5;{_PALETTE[tone]}m{value}\033[0m"
         return value
 
+    def badge(self, severity: str) -> str:
+        return "[" + self.paint(severity.upper(), severity) + "]" + " " * (6 - len(severity))
+
+    def path(self, value: str, prefix: str = "") -> list[str]:
+        """Keep the filename and line number intact when a long path wraps."""
+        width = self.width - _width(prefix)
+        value = value.translate(_CONTROLS).expandtabs(4)
+        rows = []
+        while _width(value) > width:
+            cut = max(value.rfind("/", 0, width), value.rfind("\\", 0, width)) + 1
+            if cut <= 1:
+                break
+            rows.extend(self.flow(value[:cut], "path", prefix))
+            value = value[cut:]
+        return [*rows, *self.flow(value, "path", prefix)]
+
+    def flow(self, value: str, tone: str = "", prefix: str = "") -> list[str]:
+        return [
+            self.paint(prefix, "muted") + self.paint(part, tone)
+            for part in _wrap(value, self.width - _width(prefix))
+        ]
+
     def row(
         self, label: str, value: str, *, cost: bool = False, marker: str = "", tone: str = ""
     ) -> list[str]:
-        """Wrap prose before styling, leaving indented code and its whitespace intact."""
+        """Wrap prose before styling, keeping indentation for code."""
         prefix, column = ("  ", 23) if cost else ("│  ", 12)
         width = self.width - len(prefix) - column - len(marker)
         rows = []
         for line in value.split("\n"):
-            parts = (
-                [line]
-                if line.startswith(" ")
-                else textwrap.wrap(line, width, break_long_words=False, break_on_hyphens=False)
-            )
-            for part in parts or [""]:
+            for part in _wrap(line, width, code=line.startswith(" ")):
                 key = "" if rows else label
                 bullet = " " * len(marker) if rows else marker
                 rows.append(
@@ -250,33 +323,32 @@ def format_plain_report(report: AnalysisReport) -> str:
 
 def _finding_lines(term: _Terminal, finding: Finding, *, verbose: bool) -> list[str]:
     paint = term.paint
-    bar = paint("│  ", "muted")
-    lines = [
-        paint("╭─ ", "muted")
-        + paint(finding.rule_id, "gold")
-        + "  ·  "
-        + paint(finding.severity.upper(), finding.severity)
-        + tr("  ·  risk ", "  ·  risco ")
-        + paint(finding.change_risk, finding.change_risk)
-        + paint(
-            tr(f"  ·  confidence {finding.confidence}", f"  ·  confiança {finding.confidence}"),
-            "muted",
-        ),
-        bar + paint(finding.title),
-        bar + paint(_location(finding), "path"),
-    ]
+    prefix = "│  "
+    meta = tr("risk ", "risco ") + finding.change_risk
+    meta += tr("  ·  confidence ", "  ·  confiança ") + finding.confidence
+    first = term.badge(finding.severity) + "  " + paint(finding.rule_id, "gold")
+    lines = [first]
+    if 15 + len(finding.rule_id) + _width(meta) <= term.width:
+        lines[0] += paint("  ·  " + meta, "muted")
+    else:
+        lines.extend(term.flow(meta, "muted", prefix))
+    lines.extend(term.flow(finding.title, prefix=prefix))
+    lines.extend(term.path(_location(finding), prefix))
     if verbose:
-        lines.append(bar + paint(f"{finding.location}  ·  {finding.category}", "muted"))
+        lines.extend(term.flow(f"{finding.location}  ·  {finding.category}", "muted", prefix))
         lines.extend(term.row(tr("Evidence", "Evidência"), finding.evidence))
     bundle = finding.evidence_bundle
     if bundle:
         for loc in bundle.locations:
             if loc.file_path != finding.file_path:
-                lines.append(bar + paint(loc.file_path, "path"))
+                lines.extend(term.path(loc.file_path, prefix))
             for offset, source in enumerate(loc.snippet.splitlines()[:3]):
                 number = str(loc.line_start + offset) if loc.line_start else "·"
                 key = "YAML" if offset == 0 else ""
-                lines.append(bar + paint(f"{key:4}{number:>5} │", "muted") + paint(source, "path"))
+                gutter = f"{prefix}{key:4}{number:>5} │"
+                for part in _wrap(source, term.width - len(gutter), code=True):
+                    lines.append(paint(gutter, "muted") + paint(part, "path"))
+                    gutter = prefix + " " * (len(gutter) - len(prefix) - 1) + "│"
 
     for label, value in (
         (tr("Why", "Por quê"), finding.explanation),
@@ -299,7 +371,6 @@ def _finding_lines(term: _Terminal, finding: Finding, *, verbose: bool) -> list[
                     tone="muted",
                 )
             )
-    lines.append(paint("╰─", "muted"))
     return lines
 
 
@@ -313,20 +384,28 @@ def _other_findings(term: _Terminal, findings: list[Finding]) -> list[str]:
         ),
     ]
     previous = findings[0].file_path
+    line_width = max(len(str(f.line_number or "")) + 1 for f in findings)
+    rule_width = max(len(f.rule_id) for f in findings)
+    risk_width = max(len(f.change_risk) for f in findings[1:])
+    indent = 10 + rule_width + 2 + line_width + 2 + risk_width + 2
     for finding in findings[1:]:
         if finding.file_path != previous:
-            lines.append(paint(finding.file_path, "path"))
+            lines.extend(term.path(finding.file_path))
             previous = finding.file_path
         line = f"L{finding.line_number}" if finding.line_number else "—"
         columns = (
-            paint(f"{line:<6}", "path")
-            + paint(f"{finding.rule_id:<8}", "muted")
-            + paint(f"{finding.severity.upper():<8}", finding.severity)
-            + paint(f"{finding.change_risk:<10}", finding.change_risk)
+            term.badge(finding.severity)
+            + "  "
+            + paint(f"{finding.rule_id:<{rule_width}}  ", "muted")
+            + paint(f"{line:<{line_width}}  ", "path")
+            + paint(f"{finding.change_risk:<{risk_width}}  ", finding.change_risk)
         )
-        text = textwrap.wrap(_summary(finding), term.width - 32, break_on_hyphens=False)
-        for i, part in enumerate(text):
-            lines.append((columns if i == 0 else " " * 32) + paint(part))
+        if term.width - indent < 20:
+            lines.append(columns.rstrip())
+            lines.extend(term.flow(_summary(finding), prefix="  "))
+        else:
+            for i, part in enumerate(_wrap(_summary(finding), term.width - indent)):
+                lines.append((columns if i == 0 else " " * indent) + paint(part))
     return lines
 
 
@@ -335,25 +414,16 @@ def format_text_report(
     *,
     no_color: bool = False,
     with_usage: bool = False,
-    elapsed_ms: float | None = None,
+    elapsed_ms: Decimal | float | None = None,
     verbose: bool = False,
     include_errors: bool = True,
 ) -> str:
     """Render human-readable output without changing the report or machine formats."""
     term = _Terminal(no_color)
     paint = term.paint
-    mode = "GitHub API" if with_usage else "offline"
+    mode = "live" if with_usage else "offline"
     heading = paint(f"CI Cost Guardian v{__version__}", "gold")
-    heading += paint(tr(f"  ·  {mode}  ·  read-only", f"  ·  {mode}  ·  somente leitura"), "muted")
-    # Keep redirected output reproducible, including when called through the Python API.
-    if term.tty and elapsed_ms is not None:
-        heading += paint(f"  ·  YAML {elapsed_ms:.1f} ms", "path")
-
-    def counts(values, order):
-        totals = Counter(values)
-        return "  ·  ".join(
-            paint(f"{key} {totals[key]}", key if totals[key] else "muted") for key in order
-        )
+    heading += paint(f"  ·  {mode}  ·  " + tr("read-only", "somente leitura"), "muted")
 
     findings = _ordered(report)
     found = (
@@ -368,20 +438,18 @@ def format_text_report(
     )
     scanned = report.workflows_scanned
     summary = f"{scanned} workflow{'s' if scanned != 1 else ''}  ·  {found}  ·  {errors}"
-    lines = [heading, paint(tr("Summary     ", "Resumo      "), "muted") + summary]
+    # Keep the pipe contract deterministic: no clock or extra lines per finding.
+    if term.tty and elapsed_ms is not None:
+        summary += "  ·  " + tr("scan ", "análise ") + f"{elapsed_ms:.1f} ms"
+    lines = [heading, *term.flow(summary)]
     if not findings or verbose or report.workflows_scanned > 1:
-        lines.append(
-            paint(tr("Target      ", "Alvo        "), "muted") + paint(report.target, "path")
-        )
+        lines.extend(term.path(report.target, tr("Target  ", "Alvo  ")))
     if findings and (term.tty or verbose):
-        lines.extend(
-            [
-                paint(tr("Severity    ", "Severidade  "), "muted")
-                + counts((f.severity for f in findings), _SEVERITIES),
-                paint(tr("Change risk ", "Alteração   "), "muted")
-                + counts((f.change_risk for f in findings), ("safe", "moderate", "high")),
-            ]
+        risks = Counter(f.change_risk for f in findings)
+        risk_summary = "  ·  ".join(
+            f"{key} {risks[key]}" for key in ("safe", "moderate", "high") if risks[key]
         )
+        lines.extend(term.flow(risk_summary, "muted", tr("Change risk  ", "Risco  ")))
     if include_errors and report.errors:
         lines.extend(
             [
@@ -396,8 +464,9 @@ def format_text_report(
             ]
         )
         for error in report.errors:
-            lines.append(paint("  [ERROR] ", "high") + paint(error.file_path, "path"))
-            lines.extend("    " + paint(line) for line in error.message.splitlines())
+            lines.extend(term.flow(error.file_path, "path", "  [ERROR] "))
+            for line in error.message.splitlines():
+                lines.extend(term.flow(line, prefix="    "))
     if not scanned and not report.errors:
         lines.extend(
             [
@@ -442,18 +511,6 @@ def format_text_report(
         lines.extend(_finding_lines(term, findings[0], verbose=False))
         if len(findings) > 1:
             lines.extend(_other_findings(term, findings))
-        lines.extend(
-            [
-                "",
-                paint(
-                    tr(
-                        "Use --verbose to see all evidence and assumptions.",
-                        "Use --verbose para ver todas as evidências e premissas.",
-                    ),
-                    "muted",
-                ),
-            ]
-        )
     elif findings:
         lines[0:2] = [f"{heading}  ·  {summary}"]
         for f in findings:
@@ -465,6 +522,26 @@ def format_text_report(
                     )
                 )
             )
+    if term.tty or verbose:
+        totals = Counter(f.severity for f in findings)
+        counts = [f"{totals[key]} {key}" for key in _SEVERITIES if totals[key]]
+        lines.append("")
+        lines.extend(term.flow("  ·  ".join((counts or [found]) + [errors])))
+        if report.errors:
+            tip = tr("Check the reported files before retrying.", "Confira os arquivos com erros.")
+        elif with_usage:
+            tip = tr("Export usage with --format json.", "Exporte o uso com --format json.")
+        elif findings:
+            tip = tr(
+                "--patch previews supported edits  ·  --verbose shows evidence",
+                "--patch mostra alterações possíveis  ·  --verbose mostra evidências",
+            )
+        else:
+            tip = tr(
+                "GitHub forecast: --with-usage --repo OWNER/REPO --forecast-days 14",
+                "Previsão GitHub: --with-usage --repo DONO/REPO --forecast-days 14",
+            )
+        lines.extend(term.flow(tip, "muted", tr("Tip  ", "Dica  ")))
     return "\n".join(lines)
 
 
@@ -475,10 +552,17 @@ def with_costs(
     as_json: bool,
     no_color: bool = False,
     billing_requested: bool = True,
+    forecast_data: dict[str, object] | None = None,
+    auth_source: str | None = None,
 ) -> str:
+    """Add the historical reconciliation and any separate JSON forecast."""
     if as_json:
         payload = json.loads(static)
         payload["cost_analysis"] = _to_json_compatible(costs)
+        if auth_source is not None:
+            payload["cost_analysis"]["auth_source"] = auth_source
+        if forecast_data is not None:
+            payload["forecast"] = forecast_data
         return json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False)
 
     term = _Terminal(no_color)
@@ -502,6 +586,8 @@ def with_costs(
         return f"{Decimal(value).normalize():f} s"
 
     lines.append("")
+    if auth_source is not None:
+        row(tr("Authentication", "Autenticação"), auth_source)
     if obs:
         row("ObservedUsage", obs.repository, "path")
         row(tr("UTC window", "Período UTC"), f"[{obs.period.start}, {obs.period.end})")
@@ -559,7 +645,7 @@ def with_costs(
                 tr("Incomplete subtotals.", "Subtotais incompletos."),
                 "medium",
             )
-        if bill.unavailable_reason:
+        if bill.unavailable_reason and bill.status != "unavailable":
             row(tr("Reason", "Motivo"), bill.unavailable_reason)
         row(tr("Gross", "Bruto"), money(bill.gross_amount, bill.currency))
         row(tr("Discount", "Desconto"), money(bill.discount_amount, bill.currency))

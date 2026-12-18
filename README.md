@@ -19,7 +19,7 @@
 
 <img src="docs/ci-cost-guardian-demo.gif" alt="CI Cost Guardian scanning expressjs/express workflow" width="760" />
 
-<p><sub>Offline English terminal demo (v2.0.0) • pinned Express workflow</sub></p>
+<p><sub>Earlier Portuguese terminal view • pinned Express workflow</sub></p>
 
 </div>
 
@@ -29,7 +29,7 @@ uvx ci-cost-guardian .
 pip install ci-cost-guardian
 ```
 
-These are alternatives for the PyPI release. **Publication of v2.0.0 is pending.** Until the package is available, [install from this checkout](#installation). Package installation can use the network. The scanner and demo run offline by default.
+These commands use the published PyPI package. For the v3 forecast before publication, [install from this checkout](#installation). Package installation can use the network. The scanner and demo run offline by default.
 
 ## Quickstart
 
@@ -140,7 +140,7 @@ ci-cost-guardian . --format json
 ci-cost-guardian . --format sarif
 ```
 
-In a terminal, `text` highlights the highest-severity finding with numbered YAML, a suggestion and validation steps. The remaining findings appear in a short list with line numbers and change risk. Use `-v` or `--verbose` for the complete report, including assumptions and risk notes for every finding. Use `--no-color` or set `NO_COLOR=1` to turn off styling.
+In a UTF-8 terminal, `text` shows the scan mode, local scan time (excluding GitHub requests) and counts. The highest-severity finding includes numbered YAML, a suggestion and validation steps. The remaining findings appear in severity order with line numbers and change risk. The footer summarizes severity and suggests a next step. Use `-v` or `--verbose` for the complete report. Use `--no-color` or set `NO_COLOR=1` to turn off ANSI styling. The layout targets 80–100 columns.
 
 Pipes and CI logs get a compact summary and one line per finding. For scripts, `--plain` emits only tab-separated findings in this order — file, line, rule ID, severity, change risk and summary. Empty results produce zero bytes in this mode. Text and TSV diagnostics go to stderr. Use `--plain` on its own for static analysis, without `--format`, `--verbose` or `--with-usage`.
 
@@ -169,7 +169,7 @@ The following example shows how to upload a report to GitHub Code Scanning after
 
 ### GitHub Action
 
-The examples require the `v2.0.0` tag to be published.
+The examples require the `v3.0.0` tag to be published.
 
 The composite Action runs the CLI bundled with the selected tag. It requires Bash, Python 3.11+ (`python3`) and PyYAML 6.0.1+ on the runner. It does not install packages or contact GitHub during static analysis. For an offline runner, preinstall PyYAML in the Python environment and cache the Actions. On a fresh hosted runner, prepare the environment before analysis as shown below. Checkout and dependency setup can use the network.
 
@@ -182,7 +182,7 @@ The composite Action runs the CLI bundled with the selected tag. It requires Bas
     python-version: "3.11"
 - run: python3 -m pip install "PyYAML>=6.0.1"
 - name: Analyze workflows offline
-  uses: aishiteru-labs/ci_cost_guardian@v2.0.0
+  uses: aishiteru-labs/ci_cost_guardian@v3.0.0
   with:
     target: .
     format: terminal
@@ -192,7 +192,7 @@ The composite Action runs the CLI bundled with the selected tag. It requires Bas
 For a portable HTML report, use this analysis step. It writes `ci-cost-guardian.html` in the workspace and sets `html-file` without uploading anything.
 
 ```yaml
-- uses: aishiteru-labs/ci_cost_guardian@v2.0.0
+- uses: aishiteru-labs/ci_cost_guardian@v3.0.0
   id: report
   with:
     format: html
@@ -204,7 +204,7 @@ In SARIF mode, the Action writes `ci-cost-guardian.sarif` to the workspace, prin
 ```yaml
 - name: Analyze workflows as SARIF
   id: guardian
-  uses: aishiteru-labs/ci_cost_guardian@v2.0.0
+  uses: aishiteru-labs/ci_cost_guardian@v3.0.0
   with:
     target: .
     format: sarif
@@ -215,11 +215,20 @@ In SARIF mode, the Action writes `ci-cost-guardian.sarif` to the workspace, prin
   run: test -s "$REPORT"
 ```
 
-For history, grant the job `contents: read` and `actions: read`. Only `with-usage: true` passes `${{ github.token }}` to the analyzer through the `GITHUB_TOKEN` environment variable. There is no token input. Billing is a separate opt-in and may be unavailable to the workflow token. When access is denied, the report keeps available usage and identifies the billing error.
+For history, grant the job `contents: read` and `actions: read`. With `with-usage: true` or `forecast-days`, the Action passes an existing `env.GITHUB_TOKEN` or the job's `github.token` through the environment. There is no token input. The job token may lack Billing access. The report keeps available history and estimates in that case.
+
+```yaml
+- name: Project the next 30 days for this repository
+  uses: aishiteru-labs/ci_cost_guardian@v3.0.0
+  with:
+    forecast-days: "14"
+    format: json
+    # no-billing: true
+```
 
 ```yaml
 - name: Analyze usage history
-  uses: aishiteru-labs/ci_cost_guardian@v2.0.0
+  uses: aishiteru-labs/ci_cost_guardian@v3.0.0
   with:
     target: .
     with-usage: true
@@ -237,10 +246,12 @@ For history, grant the job `contents: read` and `actions: read`. Only `with-usag
 | `target` | `.` | Repository root, workflow directory or YAML file. |
 | `format` | `terminal` | `terminal` or `text`, `json`, or static-only `html` and `sarif`. |
 | `fail-on` | `high` | Exit 1 at or above `info`, `low`, `medium` or `high`. Use `none` for reporting only. |
-| `with-usage` | `false` | Enable GitHub API calls. All inputs below require this option. |
-| `repo` | — | Required `OWNER/REPO` for history. |
-| `since` | — | Required inclusive start, UTC date or timestamp with offset. |
-| `until` | — | Required exclusive end, UTC date or timestamp with offset. |
+| `with-usage` | `false` | Enable GitHub API calls for a date range. |
+| `forecast-days` | — | Enable usage for the last 1–90 complete UTC days and project 30 days. |
+| `no-billing` | `false` | Disable automatic billing. Incompatible with an explicit billing scope. |
+| `repo` | — | Required `OWNER/REPO` for dated history. Forecasts default to the current repository. |
+| `since` | — | Inclusive start for dated history. Omit for forecasts. |
+| `until` | — | Exclusive end for dated history. Omit for forecasts. |
 | `billing-scope` | — | Optional `organization`, `user` or `enterprise` query for whole UTC days. |
 | `billing-account` | — | Requires a scope. Use the repository owner for user or organization, or provide the enterprise slug for enterprise. |
 | `max-pages` | `10` | Limit each history listing to 1–100 pages. |
@@ -251,7 +262,7 @@ For history, grant the job `contents: read` and `actions: read`. Only `with-usag
 
 ### Opt-in usage and billing analysis
 
-Usage collection is opt-in and requires `GITHUB_TOKEN`. It uses the GitHub REST API through the Python standard library. The token is read from the environment or supplied in memory by the provider. It is never written to disk.
+Only `--with-usage` enables GitHub requests. The provider checks an explicit in-memory token, `GITHUB_TOKEN`, `GH_TOKEN`, then `gh auth token`. Public history can run anonymously (60 requests/hour). For private repositories or Billing, use credentials with the required read access. The report exposes only `cost_analysis.auth_source`. The static scan and demo never invoke GitHub CLI. Use `--public` to model public repository pricing independently of authentication.
 
 ```bash
 ci-cost-guardian . \
@@ -272,6 +283,20 @@ The financial model keeps three concepts strictly separate:
 - `BilledCost` contains amounts returned by the GitHub Billing Usage API. The CLI never infers a charge from job duration or copies `net_amount` into `effective_paid_amount`. The latter remains unknown without evidence of payment.
 
 The optional report includes `cost_analysis` with evidence and reconciliation reasons. An unavailable or partial provider response is reported explicitly and does not erase static findings.
+
+### Forecast the next 30 days
+
+Choose a lookback of 1–90 complete UTC days instead of `--since` and `--until`. The window ends at today's UTC midnight. Authenticated forecasts query Billing for the same window, trying the organization first and then the same owner as a user if access fails. Specify one scope with `--billing-scope` or skip Billing with `--no-billing`. Dated history only queries Billing with an explicit scope.
+
+```bash
+ci-cost-guardian . --with-usage --repo OWNER/REPO --forecast-days 14
+ci-cost-guardian . --with-usage --repo OWNER/REPO --forecast-days 14 --no-billing
+ci-cost-guardian . --with-usage --repo OWNER/REPO --forecast-days 30 --billing-scope organization --format json
+```
+
+The separate `forecast` section projects rounded job minutes and the window estimate at 80%, 100% and 125% of the daily pace. These are fixed scenarios, not confidence intervals. The terminal compares the scenarios side by side. Each runner bar shows its share of observed minutes, with projected minutes at baseline. The projection scales any allowance and credit effects proportionally without modeling renewals. Missing estimates appear as `unavailable` in English text and remain `null` in JSON.
+
+The signed calibration error is `(priced_subtotal - gross_amount) / gross_amount × 100` for the historical window. Positive values mean the subtotal exceeded gross billing. The subtotal includes any weighted minute allowance and precedes USD allowances and credits. Calibration requires a complete estimate and comparable positive gross billing. It neither adjusts projected amounts nor indicates actual payment.
 
 ## Installation
 

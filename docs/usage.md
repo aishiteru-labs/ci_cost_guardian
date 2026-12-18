@@ -1,6 +1,6 @@
-# Using CI Cost Guardian 2.0
+# Using CI Cost Guardian 3.0
 
-Install from the checkout with `python3 -m pip install .` on Python 3.11+. For tests use `python3 -m pip install -e ".[dev]"`. PyPI publication of 2.0 is pending.
+Install from the checkout with `python3 -m pip install .` on Python 3.11+. For tests use `python3 -m pip install -e ".[dev]"`.
 
 ## Local checks
 
@@ -19,6 +19,10 @@ The shell handles redirection. Choose a fresh output path outside workflow direc
 Review each suggested timeout (60 minutes), retention period (7 days) and PR cancellation group against actual policy. Only unambiguous insertions are proposed. Each candidate file is parsed again in memory. A demo patch refers to the bundled sample by basename. Text diagnostics and skipped edits go to stderr. The six TSV columns are path, line, rule ID, severity, change risk and summary. Empty output is zero bytes. Exit codes are 0 for completion, 1 for a breached severity threshold and 2 for an invalid invocation or target. Inspect report errors separately.
 
 ## GitHub history and billing
+
+The CLI checks `GITHUB_TOKEN`, `GH_TOKEN`, then `gh auth token` only for usage requests. Anonymous public access is limited to 60 requests/hour. Select `--public` separately for public repository pricing. The report shows the authentication source only.
+
+Use `ci-cost-guardian . --with-usage --repo OWNER/REPO --forecast-days 14` for a 30-day projection. Choose 1–90 complete UTC days instead of explicit dates. Authenticated forecasts try organization billing and can fall back to the same owner's user scope. Set one explicit scope to bypass discovery or use `--no-billing` to skip the query. A missing price leaves the cost projection unknown. The signed calibration error compares the historical subtotal to positive gross billing and never adjusts the forecast.
 
 ```bash
 ci-cost-guardian . --with-usage --repo OWNER/REPO --since 2026-11-01 --until 2026-12-01 --format json

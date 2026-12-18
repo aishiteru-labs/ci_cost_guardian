@@ -192,6 +192,7 @@ class BillingFetchResult:
     items: tuple[RawBillingUsageItem, ...]
     metadata: FetchMetadata
     unavailable_reason: str | None = None
+    access_denied: bool = False
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "items", tuple(self.items))

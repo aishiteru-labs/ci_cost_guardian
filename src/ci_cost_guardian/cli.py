@@ -6,21 +6,31 @@ import argparse
 import sys
 from collections.abc import Sequence
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from importlib.resources import as_file, files
-from time import perf_counter
+from time import perf_counter_ns
 
 from ci_cost_guardian import __version__
 from ci_cost_guardian.analyzers.usage import GitHubUsageAnalyzer
-from ci_cost_guardian.cost_models import CostDivergenceReason, CostReconciliation, TimePeriod
+from ci_cost_guardian.cost_models import (
+    BilledCost,
+    CostDivergenceReason,
+    CostReconciliation,
+    TimePeriod,
+)
 from ci_cost_guardian.engine import analyze_path
+from ci_cost_guardian.forecast import build_forecast, forecast_to_dict, format_forecast_text
 from ci_cost_guardian.html_report import format_html_report
 from ci_cost_guardian.i18n import language, tr
 from ci_cost_guardian.models import Severity
 from ci_cost_guardian.patches import format_patches
 from ci_cost_guardian.pricing import CostCalculator, reconcile
-from ci_cost_guardian.providers.base import ProviderError, ProviderRateLimitError
+from ci_cost_guardian.providers.base import (
+    ProviderError,
+    ProviderPermissionError,
+    ProviderRateLimitError,
+)
 from ci_cost_guardian.providers.github import GitHubActionsProvider
 from ci_cost_guardian.providers.github.billing import repository_billing
 from ci_cost_guardian.providers.github.client import identifier
@@ -155,8 +165,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     group = parser.add_argument_group(
         tr(
-            "GitHub Actions (optional, requires GITHUB_TOKEN)",
-            "GitHub Actions (opcional, requer GITHUB_TOKEN)",
+            "GitHub Actions (optional, public history works anonymously)",
+            "GitHub Actions (opcional, histórico público aceita acesso anônimo)",
         )
     )
     group.add_argument(
@@ -166,6 +176,17 @@ def build_parser() -> argparse.ArgumentParser:
     )
     group.add_argument(
         "--repo", metavar="OWNER/REPO", help=tr("Remote repository.", "Repositório remoto.")
+    )
+    group.add_argument(
+        "--forecast-days",
+        metavar="N",
+        type=int,
+        help=tr(
+            "Project 30 days from N complete UTC days (1–90). Requires --with-usage and --repo. "
+            "Authenticated forecasts query Billing unless --no-billing is set.",
+            "Projete 30 dias a partir de N dias UTC completos (1–90). Exige --with-usage e --repo. "
+            "Com autenticação, consulta o faturamento salvo se usar --no-billing.",
+        ),
     )
     group.add_argument(
         "--since",
@@ -181,10 +202,22 @@ def build_parser() -> argparse.ArgumentParser:
             "Fim exclusivo, data UTC ou ISO 8601 com fuso.",
         ),
     )
-    group.add_argument(
+    billing = group.add_mutually_exclusive_group()
+    billing.add_argument(
+        "--no-billing",
+        action="store_true",
+        help=tr(
+            "Skip automatic Billing queries for authenticated forecasts.",
+            "Desative a consulta automática de faturamento em previsões autenticadas.",
+        ),
+    )
+    billing.add_argument(
         "--billing-scope",
         choices=("organization", "user", "enterprise"),
-        help=tr("Query billing for whole UTC days.", "Consultar Billing em dias completos UTC."),
+        help=tr(
+            "Choose a single billing scope for whole UTC days.",
+            "Escolha um escopo de faturamento para dias UTC completos.",
+        ),
     )
     group.add_argument(
         "--billing-account",
@@ -263,6 +296,31 @@ def _validate(args: argparse.Namespace) -> None:
                 "SARIF cobre apenas achados estáticos. Use text ou json com --with-usage.",
             )
         )
+    if args.forecast_days is not None:
+        if not args.with_usage or not args.repo:
+            raise ValueError(
+                tr(
+                    "--forecast-days requires --with-usage and --repo OWNER/REPO.",
+                    "--forecast-days exige --with-usage e --repo DONO/REPO.",
+                )
+            )
+        if args.since is not None or args.until is not None:
+            raise ValueError(
+                tr(
+                    "Use --forecast-days without --since or --until.",
+                    "Use --forecast-days sem --since ou --until.",
+                )
+            )
+        if not 1 <= args.forecast_days <= 90:
+            raise ValueError(
+                tr(
+                    "--forecast-days must be between 1 and 90.",
+                    "--forecast-days deve estar entre 1 e 90.",
+                )
+            )
+        today = datetime.now(UTC).date()
+        args.until = today.isoformat()
+        args.since = (today - timedelta(days=args.forecast_days)).isoformat()
     extras = (
         args.repo,
         args.since,
@@ -275,7 +333,7 @@ def _validate(args: argparse.Namespace) -> None:
         args.credits,
     )
     if not args.with_usage:
-        if args.public or any(x is not None for x in extras):
+        if args.public or args.no_billing or any(x is not None for x in extras):
             raise ValueError(
                 tr(
                     "History options require --with-usage.",
@@ -349,9 +407,49 @@ def _validate(args: argparse.Namespace) -> None:
         setattr(args, field, amount)
 
 
+def _repository_bill(provider: GitHubActionsProvider, args: argparse.Namespace) -> BilledCost:
+    """Use one explicit scope or try both owner types without merging their amounts."""
+    owner = args.repo.split("/")[0]
+    if args.auth_source == "unauthenticated":
+        return BilledCost(
+            "github",
+            "repository",
+            "unavailable",
+            unavailable_reason=tr(
+                "Billing requires GITHUB_TOKEN or gh auth login with read access.",
+                "Faturamento exige GITHUB_TOKEN ou gh auth login com permissão de leitura.",
+            ),
+        )
+    scopes = (args.billing_scope,) if args.billing_scope else ("organization", "user")
+    for scope in scopes:
+        fallback = not args.billing_scope and scope == "organization"
+        try:
+            result = provider.fetch_billing_usage(scope, args.billing_account or owner, args.period)
+        except ProviderPermissionError:
+            if fallback:
+                continue
+            raise
+        if result.status == "unavailable":
+            # Older provider results may only carry a sanitized HTTP status.
+            denied = result.access_denied or (result.unavailable_reason or "").startswith(
+                ("HTTP 403", "HTTP 404")
+            )
+            if fallback and (denied or not result.unavailable_reason):
+                continue
+            args.billing_denied = denied
+        return repository_billing(result, args.repo, args.period)
+    raise AssertionError("No billing scope selected")
+
+
 def _collect(args: argparse.Namespace) -> CostReconciliation:
     """Collect history and billing separately after explicit opt-in."""
     provider = GitHubActionsProvider()
+    args.auth_source = provider.client.auth_source
+    args.billing_requested = bool(args.billing_scope) or (
+        args.forecast_days is not None
+        and not args.no_billing
+        and args.auth_source != "unauthenticated"
+    )
     owner, repo = args.repo.split("/")
     observed = estimated = billed = None
     errors = []
@@ -374,12 +472,17 @@ def _collect(args: argparse.Namespace) -> CostReconciliation:
                 f" Retry in {exc.retry_after_seconds} s.", f" Aguarde {exc.retry_after_seconds} s."
             )
         errors.append(CostDivergenceReason("PROVIDER_ERROR", message))
-    if args.billing_scope:
+    if args.billing_requested:
         try:
-            result = provider.fetch_billing_usage(
-                args.billing_scope, args.billing_account, args.period
+            billed = _repository_bill(provider, args)
+        except ProviderPermissionError:
+            args.billing_denied = True
+            billed = BilledCost(
+                "github",
+                "repository",
+                "unavailable",
+                unavailable_reason=tr("Billing access denied.", "Acesso ao faturamento negado."),
             )
-            billed = repository_billing(result, args.repo, args.period)
         except ProviderError as exc:
             message = str(exc)
             if isinstance(exc, ProviderRateLimitError):
@@ -389,6 +492,10 @@ def _collect(args: argparse.Namespace) -> CostReconciliation:
                 )
             errors.append(CostDivergenceReason("BILLING_PROVIDER_ERROR", message))
     rec = reconcile(observed, estimated, billed)
+    if args.billing_requested and billed is None:
+        rec = replace(
+            rec, divergences=tuple(d for d in rec.divergences if d.code != "BILLING_UNAVAILABLE")
+        )
     return replace(rec, divergences=(*rec.divergences, *errors)) if errors else rec
 
 
@@ -429,7 +536,7 @@ def _run(args: argparse.Namespace) -> int:
     """Perform a single read-only scan and render one output stream."""
     parse_times = []
     sources = {} if args.format == "patch" else None
-    started = perf_counter()
+    started = perf_counter_ns()
     try:
         if args.target == "demo":
             sample = files("ci_cost_guardian").joinpath("data/demo_express_ci.yml")
@@ -476,7 +583,7 @@ def _run(args: argparse.Namespace) -> int:
             with_usage=args.with_usage,
             verbose=args.verbose,
             include_errors=False,
-            elapsed_ms=(perf_counter() - started) * 1000,
+            elapsed_ms=Decimal(perf_counter_ns() - started) / 1_000_000,
         )
     elif args.format == "html":
         output = format_html_report(report, sum(parse_times))
@@ -485,13 +592,33 @@ def _run(args: argparse.Namespace) -> int:
     else:
         output = format_json_report(report)
     if args.with_usage:
+        args.auth_source = None
+        args.billing_requested = bool(args.billing_scope)
+        args.billing_denied = False
+        costs = _collect(args)
+        forecast = None
+        if args.forecast_days is not None:
+            with language(args.lang):
+                forecast = build_forecast(
+                    costs,
+                    args.forecast_days,
+                    auth_source=args.auth_source,
+                    billing_denied=args.billing_denied,
+                    billing_disabled=args.no_billing,
+                )
         output = with_costs(
             output,
-            _collect(args),
+            costs,
             as_json=args.format == "json",
             no_color=args.no_color,
-            billing_requested=bool(args.billing_scope),
+            billing_requested=args.billing_requested,
+            auth_source=args.auth_source,
+            forecast_data=forecast_to_dict(forecast)
+            if forecast and args.format == "json"
+            else None,
         )
+        if forecast and args.format == "text":
+            output += "\n\n" + format_forecast_text(forecast, no_color=args.no_color)
     if output:
         print(output, end="" if args.format == "patch" else "\n")
 

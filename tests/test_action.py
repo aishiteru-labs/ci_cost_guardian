@@ -18,13 +18,14 @@ TOKEN = "fake-action-token"
 pytestmark = pytest.mark.skipif(not shutil.which("bash"), reason="Composite Action needs Bash")
 
 
-def run_action(workspace, *, stub=False, token="", **inputs):
+def run_action(workspace, *, stub=False, token="", repository="", **inputs):
     env = {
         "PATH": os.pathsep.join([str(Path(sys.executable).parent), os.environ["PATH"]]),
         "GITHUB_ACTION_PATH": str(ROOT),
         "GITHUB_WORKSPACE": str(workspace),
         "GITHUB_OUTPUT": str(workspace / "output"),
         "GITHUB_TOKEN": token,
+        "GITHUB_REPOSITORY": repository,
     }
     for name, spec in ACTION["inputs"].items():
         key = "INPUT_" + name.upper().replace("-", "_")
@@ -57,12 +58,37 @@ def run_action(workspace, *, stub=False, token="", **inputs):
 
 def test_action_offline_defaults(tmp_path):
     assert ACTION["inputs"]["with-usage"]["default"] == "false"
-    assert STEP["env"]["GITHUB_TOKEN"] == "${{ inputs.with-usage == 'true' && github.token || '' }}"
+    assert STEP["env"]["GITHUB_TOKEN"] == (
+        "${{ (inputs.with-usage == 'true' || inputs.forecast-days != '') "
+        "&& (env.GITHUB_TOKEN || github.token) || '' }}"
+    )
     result = run_action(tmp_path, stub=True, token=TOKEN)
     assert result.returncode == 0
     assert result.stdout.splitlines()[0] == ""  # even an inherited token is removed
     assert result.stdout.splitlines()[-5:] == ["--format", "text", "--fail-on=high", "--", "."]
     assert not (tmp_path / "output").exists()
+
+
+def test_action_forecast_enables_usage_for_current_repo(tmp_path):
+    assert ACTION["inputs"]["forecast-days"]["default"] == ""
+    result = run_action(
+        tmp_path,
+        stub=True,
+        token=TOKEN,
+        repository="sample/project",
+        **{"forecast-days": "14", "no-billing": "true"},
+    )
+    assert result.returncode == 0
+    args = result.stdout.splitlines()
+    assert args[0] == "present" and args.count("--with-usage") == 1
+    assert args[args.index("--repo") + 1] == "sample/project"
+    assert args[args.index("--forecast-days") + 1] == "14"
+    assert "--no-billing" in args and "--since" not in args and "--until" not in args
+
+
+@pytest.mark.parametrize("days", ["-1", "91", "14 --public", "abc"])
+def test_action_forecast_rejects_invalid_lookback(tmp_path, days):
+    assert run_action(tmp_path, stub=True, **{"forecast-days": days}).returncode == 2
 
 
 @pytest.mark.parametrize("output_format", ["text", "json"])

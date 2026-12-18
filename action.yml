@@ -17,14 +17,22 @@ inputs:
     description: Opt in to retrieving GitHub Actions run history and usage over HTTPS.
     required: false
     default: "false"
+  forecast-days:
+    description: Use 1–90 complete UTC days to forecast 30 days. Enables usage and automatic Billing when authenticated.
+    required: false
+    default: ""
+  no-billing:
+    description: Skip automatic forecast billing queries.
+    required: false
+    default: "false"
   repo:
-    description: GitHub repository in OWNER/REPO format (required when with-usage is true).
+    description: GitHub OWNER/REPO. Forecasts default to the current repository.
     required: false
   since:
-    description: Inclusive UTC date or timestamp with timezone, required for usage.
+    description: Inclusive UTC date or timestamp with timezone for history without forecast-days.
     required: false
   until:
-    description: Exclusive UTC date or timestamp with timezone, required for usage.
+    description: Exclusive UTC date or timestamp with timezone for history without forecast-days.
     required: false
   billing-scope:
     description: Optional organization, user, or enterprise billing query for whole UTC days.
@@ -68,6 +76,8 @@ runs:
         INPUT_FORMAT: ${{ inputs.format }}
         INPUT_FAIL_ON: ${{ inputs.fail-on }}
         INPUT_WITH_USAGE: ${{ inputs.with-usage }}
+        INPUT_FORECAST_DAYS: ${{ inputs.forecast-days }}
+        INPUT_NO_BILLING: ${{ inputs.no-billing }}
         INPUT_REPO: ${{ inputs.repo }}
         INPUT_SINCE: ${{ inputs.since }}
         INPUT_UNTIL: ${{ inputs.until }}
@@ -78,7 +88,7 @@ runs:
         INPUT_ALLOWANCE_USD: ${{ inputs.allowance-usd }}
         INPUT_ALLOWANCE_MINUTES: ${{ inputs.allowance-minutes }}
         INPUT_CREDITS: ${{ inputs.credits }}
-        GITHUB_TOKEN: ${{ inputs.with-usage == 'true' && github.token || '' }}
+        GITHUB_TOKEN: ${{ (inputs.with-usage == 'true' || inputs.forecast-days != '') && (env.GITHUB_TOKEN || github.token) || '' }}
       run: |
         set -euo pipefail
         case "$INPUT_FORMAT" in
@@ -91,21 +101,33 @@ runs:
         esac
 
         args=(--format "$cli_format" --fail-on="$INPUT_FAIL_ON")
+        if [[ -n "$INPUT_FORECAST_DAYS" ]]; then
+          [[ "$INPUT_WITH_USAGE" == true || "$INPUT_WITH_USAGE" == false ]] || exit 2
+          [[ "$INPUT_FORECAST_DAYS" =~ ^([1-9]|[1-8][0-9]|90)$ ]] || exit 2
+          INPUT_WITH_USAGE=true
+          INPUT_REPO="${INPUT_REPO:-${GITHUB_REPOSITORY:-}}"
+          args+=(--forecast-days "$INPUT_FORECAST_DAYS")
+        fi
         case "$INPUT_WITH_USAGE" in
           true)
-            if [[ "$cli_format" == sarif || "$cli_format" == html || -z "${GITHUB_TOKEN:-}" ]]; then
-              echo "Usage requires GITHUB_TOKEN and terminal, text, or json output." >&2
+            if [[ "$cli_format" == sarif || "$cli_format" == html ]]; then
+              echo "Usage requires terminal, text, or json output." >&2
               exit 2
             fi
             args+=(--with-usage)
             ;;
-          false) unset GITHUB_TOKEN ;;
+          false) unset GITHUB_TOKEN GH_TOKEN ;;
           *)
             echo "Invalid with-usage value: expected true or false." >&2
             exit 2
             ;;
         esac
 
+        case "$INPUT_NO_BILLING" in
+          true) args+=(--no-billing) ;;
+          false) ;;
+          *) exit 2 ;;
+        esac
         [[ -z "$INPUT_REPO" ]] || args+=(--repo "$INPUT_REPO")
         [[ -z "$INPUT_SINCE" ]] || args+=(--since "$INPUT_SINCE")
         [[ -z "$INPUT_UNTIL" ]] || args+=(--until "$INPUT_UNTIL")

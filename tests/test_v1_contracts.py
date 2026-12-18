@@ -157,7 +157,7 @@ def test_financial_boundaries():
 
 def test_release_contract():
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
-    assert project["version"] == __version__ == "2.0.0"
+    assert project["version"] == __version__ == "3.1.0"
     assert project["dependencies"] == ["PyYAML>=6.0.1"]
     release = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())
     jobs = release["jobs"]

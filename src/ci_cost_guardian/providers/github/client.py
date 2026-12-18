@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import subprocess
 from datetime import UTC, datetime
 from decimal import Decimal
 from email.utils import parsedate_to_datetime
@@ -22,6 +23,27 @@ from ..base import (
     ProviderUnavailableError,
     RateLimitInfo,
 )
+
+
+def resolve_github_token(explicit_token: str | None = None) -> tuple[str | None, str]:
+    """Resolve credentials in memory. Never include subprocess output in diagnostics."""
+    if explicit_token is not None:
+        return explicit_token, "explicit"
+    for name in ("GITHUB_TOKEN", "GH_TOKEN"):
+        if value := os.getenv(name):
+            return value, f"env:{name}"
+    try:
+        result = subprocess.run(
+            ["gh", "auth", "token"], capture_output=True, text=True, timeout=3, check=False
+        )
+    except (OSError, subprocess.TimeoutExpired, UnicodeError):
+        pass
+    else:
+        if result.returncode == 0:
+            token = result.stdout.rstrip("\r\n")
+            if re.fullmatch(r"[!-~]+", token):
+                return token, "gh_cli"
+    return None, "unauthenticated"
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -72,8 +94,10 @@ def _limits(headers):
 
 
 class Client:
+    """Restricted GET transport. Only the credential source is public."""
+
     def __init__(self, token=None, *, opener=None, timeout=15, max_requests=500):
-        self._token = token if token is not None else os.getenv("GITHUB_TOKEN")
+        self._token, self.auth_source = resolve_github_token(token)
         self._open = opener or build_opener(_NoRedirect()).open
         self.timeout = timeout
         self.remaining_requests = max_requests
@@ -83,9 +107,11 @@ class Client:
     def get(self, path, params):
         if not path.startswith("/") or path.startswith("//"):
             raise ValueError(tr("Invalid path.", "Caminho inválido."))
-        if not self._token or not re.fullmatch("[!-~]+", self._token):
+        if self._token is not None and (
+            not isinstance(self._token, str) or not re.fullmatch(r"[!-~]+", self._token)
+        ):
             raise ProviderAuthError(
-                tr("GITHUB_TOKEN is missing or invalid.", "GITHUB_TOKEN ausente ou inválido.")
+                tr("Invalid GitHub credential.", "Credencial do GitHub inválida.")
             )
         req = Request(
             "https://api.github.com" + path + "?" + urlencode(params),
@@ -95,7 +121,8 @@ class Client:
                 "X-GitHub-Api-Version": "2026-03-10",
             },
         )
-        req.add_unredirected_header("Authorization", "Bearer " + self._token)
+        if self._token is not None:
+            req.add_unredirected_header("Authorization", "Bearer " + self._token)
         for attempt in range(2):
             if self.blocked:
                 raise ProviderRateLimitError(
@@ -136,6 +163,16 @@ class Client:
                     else 0
                 )
                 self.blocked = max(delay or 0, wait, 1) if delay is not None or wait > 0 else 60
+            if self._token is None and status in (401, 403, 404) and not self.blocked:
+                error = ProviderAuthError if status == 401 else ProviderPermissionError
+                raise error(
+                    tr(
+                        f"HTTP {status}. Public repositories allow anonymous access (60 requests/hour). "
+                        "For private repositories or Billing, set GITHUB_TOKEN or run gh auth login with read access.",
+                        f"HTTP {status}. Repositórios públicos permitem acesso anônimo (60 requisições/hora). "
+                        "Para repositórios privados ou faturamento, use GITHUB_TOKEN ou gh auth login com acesso de leitura.",
+                    )
+                )
             if status == 401:
                 raise ProviderAuthError(
                     tr("HTTP 401. Credentials rejected.", "HTTP 401. Credencial rejeitada.")
@@ -148,9 +185,12 @@ class Client:
                     ),
                     self.blocked,
                 )
-            if status == 403:
+            if status == 403 or (status == 404 and path.endswith("/settings/billing/usage")):
                 raise ProviderPermissionError(
-                    tr("HTTP 403. Permission denied.", "HTTP 403. Sem permissão.")
+                    tr(
+                        f"HTTP {status}. Access denied or unavailable.",
+                        f"HTTP {status}. Acesso negado ou indisponível.",
+                    )
                 )
             if status >= 500 and not attempt:
                 sleep(0.2)

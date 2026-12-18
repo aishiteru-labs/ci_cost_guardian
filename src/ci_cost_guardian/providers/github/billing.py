@@ -6,7 +6,13 @@ from decimal import Decimal
 from ci_cost_guardian.i18n import tr
 
 from ...cost_models import BilledCost, CostEvidence
-from ..base import BillingFetchResult, ProviderError, ProviderRateLimitError, RawBillingUsageItem
+from ..base import (
+    BillingFetchResult,
+    ProviderError,
+    ProviderPermissionError,
+    ProviderRateLimitError,
+    RawBillingUsageItem,
+)
 from .client import Collection
 
 _PATH = {"user": "users", "enterprise": "enterprises", "organization": "organizations"}
@@ -55,6 +61,7 @@ def fetch_billing(client, scope, account, period):
     items = []
     seen = set()
     reason = None
+    access_denied = False
     start = period.start
     end = period.end
     if start.time() != datetime.min.time() or end.time() != datetime.min.time():
@@ -99,6 +106,7 @@ def fetch_billing(client, scope, account, period):
             day = next_month
     except ProviderError as exc:
         c.truncated = True
+        access_denied = isinstance(exc, ProviderPermissionError)
         reason = str(exc)
         if isinstance(exc, ProviderRateLimitError):
             reason += tr(
@@ -110,7 +118,7 @@ def fetch_billing(client, scope, account, period):
             "Coleta parcial ou item de cobrança inválido.",
         )
     status = ("partial" if items else "unavailable") if c.truncated else "available"
-    return BillingFetchResult(status, scope, items, c.metadata(), reason)
+    return BillingFetchResult(status, scope, items, c.metadata(), reason, access_denied)
 
 
 def repository_billing(result, repository, period):

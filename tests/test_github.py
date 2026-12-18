@@ -152,8 +152,11 @@ def test_billing_outage(code):
 
 def test_no_token_invalid_path_and_window(monkeypatch):
     monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    monkeypatch.delenv("GH_TOKEN", raising=False)
+    with patch("subprocess.run", side_effect=FileNotFoundError):
+        assert GitHubActionsProvider().client.auth_source == "unauthenticated"
     with pytest.raises(ProviderAuthError):
-        fetch(GitHubActionsProvider(opener=FakeHTTP()))
+        fetch(GitHubActionsProvider("bad\nvalue", opener=FakeHTTP()))
     with pytest.raises(ValueError):
         provider().fetch_workflow_usage("a", "..", P)
     with pytest.raises(ValueError):
@@ -377,7 +380,15 @@ def test_cli_e2e(workflow, capsys, mode, monkeypatch):
 
 def test_missing_token_does_not_hide_static_results(workflow, capsys, monkeypatch):
     monkeypatch.delenv("GITHUB_TOKEN", raising=False)
-    assert main([workflow, *BASE, "--format", "json", "--billing-scope", "user"]) == 0
+    monkeypatch.delenv("GH_TOKEN", raising=False)
+    with (
+        patch("subprocess.run", side_effect=FileNotFoundError),
+        patch("ci_cost_guardian.providers.github.client.build_opener") as factory,
+    ):
+        factory.return_value.open.side_effect = HTTPError(
+            "https://api.github.com/", 404, "", {}, BytesIO()
+        )
+        assert main([workflow, *BASE, "--format", "json", "--billing-scope", "user"]) == 0
     obj = json.loads(capsys.readouterr().out)
     assert obj["findings"] and obj["cost_analysis"]["observed"] is None
     assert obj["cost_analysis"]["billed"]["status"] == "unavailable"
@@ -412,6 +423,7 @@ def test_ccg002_release_macos_signing_job_is_exempt():
 
 def test_cli_billing_provider_error_degrades_gracefully(workflow, capsys):
     with patch("ci_cost_guardian.cli.GitHubActionsProvider") as factory:
+        factory.return_value.client.auth_source = "explicit"
         factory.return_value.fetch_workflow_usage.side_effect = ProviderUnavailableError("offline")
         factory.return_value.fetch_billing_usage.side_effect = ProviderUnavailableError(
             "billing offline"
