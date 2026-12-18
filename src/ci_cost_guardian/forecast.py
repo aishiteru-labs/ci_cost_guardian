@@ -2,16 +2,36 @@
 
 from collections import defaultdict
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import MAX_EMAX, MIN_EMIN, Decimal, localcontext
+from typing import Literal
 
 from ci_cost_guardian.analyzers.usage import classify_runner
-from ci_cost_guardian.cost_models import BillingStatus, CostReconciliation, ObservedUsage
+from ci_cost_guardian.cost_models import (
+    BillingStatus,
+    CostReconciliation,
+    ObservedUsage,
+    validate_decimal,
+)
 from ci_cost_guardian.i18n import tr
 from ci_cost_guardian.reporter import _CONTROLS, _Terminal, _to_json_compatible, _width, _wrap
 
 RunnerProjection = tuple[str, Decimal, Decimal, Decimal]
 _LOW = Decimal("0.8")
 _HIGH = Decimal("1.25")
+BudgetMetric = Literal[
+    "projected_minutes_baseline", "estimated_amount_baseline", "observed_minutes"
+]
+BudgetStatus = Literal["pass", "warn", "fail", "unavailable"]
+
+
+@dataclass(frozen=True, slots=True)
+class BudgetCheck:
+    metric: BudgetMetric
+    actual: Decimal | None
+    limit: Decimal
+    status: BudgetStatus
+    ratio_pct: Decimal | None
+    message: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,6 +53,76 @@ class CostForecast:
     calibration_error_pct: Decimal | None
     warnings: tuple[str, ...]
     currency: str | None = None
+
+
+def _metric_label(metric: BudgetMetric) -> str:
+    return {
+        "projected_minutes_baseline": tr("Projected minutes", "Minutos projetados"),
+        "estimated_amount_baseline": tr("Estimated USD", "Estimativa em USD"),
+        "observed_minutes": tr("Observed minutes", "Minutos observados"),
+    }[metric]
+
+
+def validate_budget(
+    max_minutes: Decimal | None, max_usd: Decimal | None, warn_pct: Decimal
+) -> None:
+    """Share validation between Python callers and the pre-network CLI check."""
+    validate_decimal(max_minutes, "--max-projected-minutes")
+    validate_decimal(max_usd, "--max-projected-usd")
+    validate_decimal(warn_pct, "--budget-warn-pct")
+    if warn_pct is None or not 1 <= warn_pct <= 100:
+        raise ValueError(
+            tr("--budget-warn-pct must be 1–100.", "--budget-warn-pct deve estar entre 1 e 100.")
+        )
+
+
+def evaluate_budget(
+    forecast: CostForecast,
+    *,
+    max_minutes: Decimal | None = None,
+    max_usd: Decimal | None = None,
+    warn_pct: Decimal = Decimal(80),
+) -> tuple[BudgetCheck, ...]:
+    """Evaluate baseline projections only, without changing the forecast or its inputs."""
+    validate_budget(max_minutes, max_usd, warn_pct)
+    checks = []
+    for metric, actual, limit in (
+        ("projected_minutes_baseline", forecast.projected_minutes_baseline, max_minutes),
+        (
+            "estimated_amount_baseline",
+            forecast.estimated_amount_baseline if forecast.currency == "USD" else None,
+            max_usd,
+        ),
+    ):
+        if limit is None:
+            continue
+        ratio = None
+        if actual is not None and limit:
+            # Preserve close boundaries even for inputs longer than the default precision.
+            with localcontext() as ctx:
+                ctx.Emax, ctx.Emin = MAX_EMAX, MIN_EMIN
+                ctx.prec = max(
+                    ctx.prec, sum(len(v.as_tuple().digits) for v in (actual, limit, warn_pct)) + 3
+                )
+                ratio = actual / limit * 100
+        status: BudgetStatus
+        if actual is None:
+            status = "unavailable"
+            detail = tr("unavailable, limit not evaluated", "indisponível, limite não avaliado")
+        elif actual > limit:
+            status = "fail"
+            detail = tr("limit exceeded", "limite excedido")
+        elif ratio is not None and ratio >= warn_pct:
+            status = "warn"
+            detail = tr("warning threshold reached", "faixa de alerta atingida")
+        else:
+            # A zero limit allows only a measured zero. Its percentage stays undefined.
+            status = "pass"
+            detail = tr("within budget", "dentro do orçamento")
+        checks.append(
+            BudgetCheck(metric, actual, limit, status, ratio, f"{_metric_label(metric)}: {detail}.")
+        )
+    return tuple(checks)
 
 
 def _runner_rows(
@@ -215,11 +305,16 @@ def build_forecast(
     )
 
 
-def forecast_to_dict(forecast: CostForecast) -> dict[str, object]:
+def forecast_to_dict(
+    forecast: CostForecast,
+    budget_checks: tuple[BudgetCheck, ...] = (),
+) -> dict[str, object]:
     """Use the v2 decimal-string convention and include named fields for each SKU."""
     payload = _to_json_compatible(forecast)
     keys = ("sku", "observed_minutes", "projected_minutes_baseline", "share_pct")
     payload["by_runner"] = [dict(zip(keys, row, strict=True)) for row in payload["by_runner"]]
+    if budget_checks:
+        payload["budget_checks"] = _to_json_compatible(budget_checks)
     return payload
 
 
@@ -250,7 +345,50 @@ def _runner_bar(share: Decimal) -> str:
     return "█" * filled + "░" * (20 - filled)
 
 
-def format_forecast_text(forecast: CostForecast, no_color: bool = False) -> str:
+def _budget_values(check: BudgetCheck) -> str:
+    actual = str(check.actual) if check.actual is not None else "—"
+    pct = check.ratio_pct
+    ratio = ""
+    if pct is not None:
+        ratio = f" ({pct:.2E}%)" if pct.adjusted() > 9 else f" ({pct:.2f}%)"
+    return f"{actual} / {check.limit}{ratio}"
+
+
+def format_forecast_summary(forecast: CostForecast, checks: tuple[BudgetCheck, ...]) -> str:
+    """Markdown for the composite Action. Only emit known labels and numeric data."""
+    missing = tr("unavailable", "indisponível")
+    minutes = forecast.projected_minutes_baseline
+    usd = forecast.estimated_amount_baseline if forecast.currency == "USD" else None
+    lines = [
+        f"### CI Cost Guardian · {forecast.horizon_days} " + tr("days", "dias"),
+        "",
+        tr("Baseline", "Cenário base")
+        + " · "
+        + (f"{minutes:.2f} min" if minutes is not None else f"min: {missing}")
+        + " · "
+        + (f"USD {usd:.4f}" if usd is not None else f"USD: {missing}"),
+    ]
+    if checks:
+        lines.extend(
+            ["", tr("**Budget · projected / limit**", "**Orçamento · projeção / limite**"), ""]
+        )
+        for check in checks:
+            lines.append(
+                f"- **{check.status.upper()}** · {_metric_label(check.metric)} · {_budget_values(check)}"
+            )
+    if forecast.warnings:
+        lines.extend(
+            ["", tr("See report for forecast caveats.", "Consulte as ressalvas no relatório.")]
+        )
+    return "\n".join(lines) + "\n\n"
+
+
+def format_forecast_text(
+    forecast: CostForecast,
+    no_color: bool = False,
+    *,
+    budget_checks: tuple[BudgetCheck, ...] = (),
+) -> str:
     """Render scenarios and historical calibration in the current CLI language."""
     term = _Terminal(no_color)
     f = forecast
@@ -322,6 +460,23 @@ def format_forecast_text(forecast: CostForecast, no_color: bool = False) -> str:
         + tr("(window subtotal vs. gross billing)", "(subtotal da janela vs. bruto faturado)")
     )
     lines.extend(term.flow(tr("Calibration error  ", "Erro de calibração  ") + calibration))
+    if budget_checks:
+        tones = {"pass": "safe", "warn": "medium", "fail": "high", "unavailable": "medium"}
+        lines.extend(
+            [
+                "",
+                term.paint(
+                    tr("Budget · projected / limit", "Orçamento · projeção / limite"), "gold"
+                ),
+            ]
+        )
+        for check in budget_checks:
+            badge = f"[{check.status.upper()}]"
+            label = _metric_label(check.metric)
+            text = f"{label:<19}  {_budget_values(check)}"
+            for i, part in enumerate(_wrap(text, term.width - 15)):
+                prefix = term.paint(badge.ljust(15), tones[check.status]) if i == 0 else " " * 15
+                lines.append(prefix + term.paint(part))
     if f.warnings:
         lines.extend(["", term.paint(tr("Warnings", "Avisos"), "medium")])
         for warning in f.warnings:

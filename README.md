@@ -169,7 +169,7 @@ The following example shows how to upload a report to GitHub Code Scanning after
 
 ### GitHub Action
 
-The examples require the `v3.0.0` tag to be published.
+The examples require the `v3.2.0` tag to be published.
 
 The composite Action runs the CLI bundled with the selected tag. It requires Bash, Python 3.11+ (`python3`) and PyYAML 6.0.1+ on the runner. It does not install packages or contact GitHub during static analysis. For an offline runner, preinstall PyYAML in the Python environment and cache the Actions. On a fresh hosted runner, prepare the environment before analysis as shown below. Checkout and dependency setup can use the network.
 
@@ -182,7 +182,7 @@ The composite Action runs the CLI bundled with the selected tag. It requires Bas
     python-version: "3.11"
 - run: python3 -m pip install "PyYAML>=6.0.1"
 - name: Analyze workflows offline
-  uses: aishiteru-labs/ci_cost_guardian@v3.0.0
+  uses: aishiteru-labs/ci_cost_guardian@v3.2.0
   with:
     target: .
     format: terminal
@@ -192,7 +192,7 @@ The composite Action runs the CLI bundled with the selected tag. It requires Bas
 For a portable HTML report, use this analysis step. It writes `ci-cost-guardian.html` in the workspace and sets `html-file` without uploading anything.
 
 ```yaml
-- uses: aishiteru-labs/ci_cost_guardian@v3.0.0
+- uses: aishiteru-labs/ci_cost_guardian@v3.2.0
   id: report
   with:
     format: html
@@ -204,7 +204,7 @@ In SARIF mode, the Action writes `ci-cost-guardian.sarif` to the workspace, prin
 ```yaml
 - name: Analyze workflows as SARIF
   id: guardian
-  uses: aishiteru-labs/ci_cost_guardian@v3.0.0
+  uses: aishiteru-labs/ci_cost_guardian@v3.2.0
   with:
     target: .
     format: sarif
@@ -219,16 +219,19 @@ For history, grant the job `contents: read` and `actions: read`. With `with-usag
 
 ```yaml
 - name: Project the next 30 days for this repository
-  uses: aishiteru-labs/ci_cost_guardian@v3.0.0
+  uses: aishiteru-labs/ci_cost_guardian@v3.2.0
   with:
     forecast-days: "14"
     format: json
+    # max-projected-minutes: "3000"
+    # budget-warn-pct: "80"
+    # fail-on-budget: "true"
     # no-billing: true
 ```
 
 ```yaml
 - name: Analyze usage history
-  uses: aishiteru-labs/ci_cost_guardian@v3.0.0
+  uses: aishiteru-labs/ci_cost_guardian@v3.2.0
   with:
     target: .
     with-usage: true
@@ -248,6 +251,10 @@ For history, grant the job `contents: read` and `actions: read`. With `with-usag
 | `fail-on` | `high` | Exit 1 at or above `info`, `low`, `medium` or `high`. Use `none` for reporting only. |
 | `with-usage` | `false` | Enable GitHub API calls for a date range. |
 | `forecast-days` | — | Enable usage for the last 1–90 complete UTC days and project 30 days. |
+| `max-projected-minutes` | — | Set a non-negative baseline minute limit. Requires `forecast-days`. |
+| `max-projected-usd` | — | Set a non-negative baseline estimate limit in USD. Requires `forecast-days`. |
+| `budget-warn-pct` | `80` with a limit | Warn at or above this percentage (1–100). |
+| `fail-on-budget` | `false` | Exit 1 if any configured limit is exceeded. |
 | `no-billing` | `false` | Disable automatic billing. Incompatible with an explicit billing scope. |
 | `repo` | — | Required `OWNER/REPO` for dated history. Forecasts default to the current repository. |
 | `since` | — | Inclusive start for dated history. Omit for forecasts. |
@@ -298,6 +305,20 @@ The separate `forecast` section projects rounded job minutes and the window esti
 
 The signed calibration error is `(priced_subtotal - gross_amount) / gross_amount × 100` for the historical window. Positive values mean the subtotal exceeded gross billing. The subtotal includes any weighted minute allowance and precedes USD allowances and credits. Calibration requires a complete estimate and comparable positive gross billing. It neither adjusts projected amounts nor indicates actual payment.
 
+### Optional Budget Gate
+
+Compare the 30-day baseline against either or both limits. For example, set a minutes limit and supply your own USD budget:
+
+```bash
+ci-cost-guardian . --with-usage --repo OWNER/REPO --forecast-days 14 \
+  --max-projected-minutes 3000 --max-projected-usd "$MONTHLY_USD_LIMIT" \
+  --budget-warn-pct 80 --fail-on-budget
+```
+
+Omit `--fail-on-budget` for advisory checks. Both that flag and an explicit warning percentage require a limit. The gate compares decimal values before display rounding. Exactly 80% at the default threshold and exactly 100% produce `WARN`. Only an overage produces `FAIL`. With a zero limit, measured zero passes and any positive projection fails. The percentage is undefined for zero limits.
+
+Missing data produces `UNAVAILABLE` and a stderr warning, with no budget failure for that metric. JSON adds `forecast.budget_checks` only when a limit is set. Amounts and ratios are decimal strings or `null`. The composite Action appends a Markdown forecast to the job summary even if a limit fails. It never edits workflows or cancels runs. An enforced failure can affect subsequent steps under normal CI dependency rules.
+
 ## Installation
 
 Python 3.11 or newer is required.
@@ -316,8 +337,8 @@ python3 -m pip install -e ".[dev]"
 
 ## Exit codes
 
-- `0` means analysis completed without crossing `--fail-on`.
-- `1` means at least one finding met the `--fail-on` severity.
+- `0` means analysis completed without triggering an enforced gate.
+- `1` means a finding met the `--fail-on` severity or a limit was exceeded with `--fail-on-budget`.
 - `2` means the target or CLI arguments were invalid.
 
 ## Offline benchmark

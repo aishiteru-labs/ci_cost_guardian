@@ -2,6 +2,11 @@
 
 All notable changes to CI Cost Guardian are documented in this file.
 
+## [3.2.0] - 2026-12-18
+
+- Add optional 30-day baseline minute and USD limits, a configurable warning percentage and `--fail-on-budget`. Missing estimates remain unavailable.
+- Report budget checks in text and JSON, and append forecast summaries to the GitHub Action job summary.
+
 ## [3.1.0] - 2026-12-18
 
 - Show scan mode, elapsed scan time, aligned severity badges and next steps in terminal reports.

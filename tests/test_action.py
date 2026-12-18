@@ -84,6 +84,32 @@ def test_action_forecast_enables_usage_for_current_repo(tmp_path):
     assert args[args.index("--repo") + 1] == "sample/project"
     assert args[args.index("--forecast-days") + 1] == "14"
     assert "--no-billing" in args and "--since" not in args and "--until" not in args
+    assert "--fail-on-budget" not in args and "--budget-warn-pct" not in args
+
+
+def test_action_budget_arguments(tmp_path):
+    assert ACTION["inputs"]["fail-on-budget"]["default"] == "false"
+    options = {
+        "forecast-days": "14",
+        "max-projected-minutes": "0",
+        "max-projected-usd": "8.15",
+        "budget-warn-pct": "95.5",
+    }
+    result = run_action(
+        tmp_path,
+        stub=True,
+        repository="sample/project",
+        token=TOKEN,
+        **options,
+        **{"fail-on-budget": "true"},
+    )
+    assert result.returncode == 0
+    args = result.stdout.splitlines()
+    for name, value in options.items():
+        assert args[args.index("--" + name) + 1] == value
+    assert args.count("--fail-on-budget") == 1
+    assert run_action(tmp_path, **{"fail-on-budget": "yes"}).returncode == 2
+    assert run_action(tmp_path, **{"max-projected-usd": "1"}).returncode == 2
 
 
 @pytest.mark.parametrize("days", ["-1", "91", "14 --public", "abc"])

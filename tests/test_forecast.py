@@ -15,7 +15,13 @@ import pytest
 from ci_cost_guardian.analyzers.usage import GitHubUsageAnalyzer
 from ci_cost_guardian.cli import main
 from ci_cost_guardian.cost_models import CostReconciliation, TimePeriod
-from ci_cost_guardian.forecast import build_forecast, forecast_to_dict, format_forecast_text
+from ci_cost_guardian.forecast import (
+    BudgetCheck,
+    build_forecast,
+    evaluate_budget,
+    forecast_to_dict,
+    format_forecast_text,
+)
 from ci_cost_guardian.i18n import language
 from ci_cost_guardian.pricing import CostCalculator, reconcile
 from ci_cost_guardian.providers.base import (
@@ -283,6 +289,75 @@ def test_invalid_cli_rejected_before_collection(args):
         factory.assert_not_called()
 
 
+@pytest.mark.parametrize(
+    "amount,status",
+    [
+        ("79.99", "pass"),
+        ("80.00", "warn"),
+        ("100.00", "warn"),
+        ("100.01", "fail"),
+        ("79.999999999999999999999999999999", "pass"),
+    ],
+)
+def test_budget_boundaries(amount, status):
+    f = replace(build_forecast(costs(), 14), estimated_amount_baseline=D(amount))
+    with language("en"):
+        (check,) = evaluate_budget(f, max_usd=D(100))
+        rendered = format_forecast_text(f, no_color=True, budget_checks=(check,))
+    assert isinstance(check, BudgetCheck)
+    assert check.metric == "estimated_amount_baseline"
+    assert check.actual == check.ratio_pct == D(amount)
+    assert check.limit == D(100) and check.status == status
+    assert f"[{status.upper()}]" in rendered and "Estimated USD" in rendered
+    assert "\x1b" not in rendered
+    with pytest.raises(FrozenInstanceError):
+        check.limit = D(1)
+
+
+def test_budget_opt_in_and_zero_limits():
+    f = build_forecast(costs(), 14)
+    assert evaluate_budget(f) == ()
+    assert "budget_checks" not in forecast_to_dict(f)
+    checks = evaluate_budget(f, max_minutes=D(0), max_usd=D(0))
+    assert all(c.status == "fail" and c.ratio_pct is None for c in checks)
+    empty = build_forecast(costs(history()), 14)
+    checks = evaluate_budget(empty, max_minutes=D(0), max_usd=D(0))
+    assert len(checks) == 2
+    assert all(c.status == "pass" and c.actual == 0 and c.ratio_pct is None for c in checks)
+    missing = build_forecast(CostReconciliation(), 14)
+    checks = evaluate_budget(missing, max_minutes=D(0), max_usd=D(0))
+    assert all(c.status == "unavailable" and c.actual is c.ratio_pct is None for c in checks)
+    (other,) = evaluate_budget(replace(f, currency="EUR"), max_usd=D(10))
+    assert other.status == "unavailable" and other.actual is None
+
+
+@pytest.mark.parametrize(
+    "opts",
+    [
+        ["--max-projected-minutes", "1"],
+        ["--max-projected-usd", "0"],
+        [*ARGS, "--max-projected-minutes", "-1"],
+        [*ARGS, "--max-projected-usd", "-.01"],
+        [*ARGS, "--max-projected-usd", "NaN"],
+        [*ARGS, "--max-projected-minutes", "Infinity"],
+        [*ARGS, "--max-projected-usd", "bad-input"],
+        [*ARGS, "--budget-warn-pct", "80"],
+        [*ARGS, "--fail-on-budget"],
+        *[
+            [*ARGS, "--max-projected-usd", "3", "--budget-warn-pct", pct]
+            for pct in ("0.99", "100.01", "NaN", "Infinity")
+        ],
+    ],
+)
+def test_budget_invalid_options(opts, capsys):
+    with patch("ci_cost_guardian.cli.GitHubActionsProvider") as factory:
+        with pytest.raises(SystemExit) as exc:
+            main(opts)
+        assert exc.value.code == 2
+        factory.assert_not_called()
+    assert "bad-input" not in capsys.readouterr().err
+
+
 @pytest.fixture
 def provider():
     class Clock(datetime):
@@ -300,6 +375,121 @@ def provider():
         instance.fetch_workflow_usage.return_value = DATA
         instance.fetch_billing_usage.return_value = BILLING
         yield instance
+
+
+@pytest.mark.parametrize("enforce", [False, True])
+def test_budget_cli_exit_json_and_summary(provider, tmp_path, capsys, monkeypatch, enforce):
+    summary = tmp_path / "summary.md"
+    summary.write_text("Existing summary\n")
+    monkeypatch.setenv("CCG_ACTION_SUMMARY", "1")
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    args = [
+        str(tmp_path),
+        *ARGS,
+        "--format",
+        "json",
+        "--max-projected-minutes",
+        "375",
+        "--max-projected-usd",
+        "2.39",
+        "--fail-on",
+        "none",
+    ]
+    if enforce:
+        args.append("--fail-on-budget")
+    assert main(args) == (1 if enforce else 0)
+    out, err = capsys.readouterr()
+    assert not err and "\x1b" not in out
+    report = json.loads(out)
+    assert "budget_checks" not in report["cost_analysis"]
+    minutes, usd = report["forecast"]["budget_checks"]
+    assert minutes["metric"] == "projected_minutes_baseline"
+    assert D(minutes["actual"]) == 300 and D(minutes["ratio_pct"]) == 80
+    assert minutes["status"] == "warn" and usd["status"] == "fail"
+    assert D(usd["actual"]) == D("2.40") and usd["limit"] == "2.39"
+    assert "exceeded" in usd["message"]
+    md = summary.read_text()
+    assert md.startswith("Existing summary\n### CI Cost Guardian")
+    assert "**WARN**" in md and "**FAIL**" in md and "GITHUB_TOKEN" not in md
+    provider.fetch_workflow_usage.assert_called_once()
+
+
+@pytest.mark.parametrize("lang,word", [("en", "unavailable"), ("pt-BR", "indisponível")])
+def test_budget_unavailable_is_not_a_pass(provider, tmp_path, capsys, lang, word):
+    provider.fetch_workflow_usage.return_value = history(("unknown-runner", 7))
+    args = [str(tmp_path), *ARGS, "--lang", lang, "--max-projected-usd", "0", "--fail-on-budget"]
+    assert main([*args, "--format", "json"]) == 0
+    out, err = capsys.readouterr()
+    (check,) = json.loads(out)["forecast"]["budget_checks"]
+    assert check["status"] == "unavailable" and check["actual"] is check["ratio_pct"] is None
+    assert word in err and word in check["message"]
+    assert main([*args, "--no-color"]) == 0
+    out, err = capsys.readouterr()
+    assert "[UNAVAILABLE]" in out and "[PASS]" not in out and word in err
+
+
+@pytest.mark.parametrize("mode", ["--no-color", "NO_COLOR", "pipe", "color"])
+def test_budget_badges_color_and_custom_warning(provider, tmp_path, capsys, monkeypatch, mode):
+    for name in (
+        "NO_COLOR",
+        "CI",
+        "GITHUB_ACTIONS",
+        "GITLAB_CI",
+        "GITEA_ACTIONS",
+        "FORGEJO_ACTIONS",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: mode != "pipe")
+    monkeypatch.setenv("TERM", "xterm-256color")
+    monkeypatch.setenv("COLUMNS", "80")
+    if mode == "NO_COLOR":
+        monkeypatch.setenv("NO_COLOR", "1")
+    flags = ["--no-color"] if mode == "--no-color" else []
+    args = [
+        str(tmp_path),
+        *ARGS,
+        "--max-projected-minutes",
+        "375",
+        "--max-projected-usd",
+        "2.4",
+        "--budget-warn-pct",
+        "80.01",
+        "--fail-on-budget",
+        *flags,
+    ]
+    assert main(args) == 0
+    out = capsys.readouterr().out
+    budget = out.split("Budget · projected / limit")[1]
+    assert "[PASS]" in budget and "[WARN]" in budget and "100.00%" in budget
+    if mode == "color":
+        assert "\x1b[" in budget
+    else:
+        assert "\x1b" not in out and max(map(len, budget.splitlines())) <= 80
+
+
+def test_forecast_summary_requires_action_context(provider, tmp_path, monkeypatch, capsys):
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    monkeypatch.delenv("CCG_ACTION_SUMMARY", raising=False)
+    args = [str(tmp_path), *ARGS, "--format", "json"]
+    assert main(args) == 0
+    before = capsys.readouterr()
+    assert not summary.exists()
+    monkeypatch.setenv("CCG_ACTION_SUMMARY", "1")
+    assert main(args) == 0
+    assert capsys.readouterr() == before
+    md = summary.read_text()
+    assert "300.00 min" in md and "USD 2.4000" in md and "Budget" not in md
+
+
+def test_static_gate_is_independent_of_budget(provider, tmp_path, capsys):
+    workflow = tmp_path / "job.yml"
+    original = "on: push\njobs:\n  build:\n    runs-on: ubuntu-latest\n"
+    workflow.write_text(original)
+    args = [str(workflow), *ARGS, "--max-projected-minutes", "500", "--fail-on-budget"]
+    assert main([*args, "--fail-on", "low"]) == 1
+    assert "[PASS]" in capsys.readouterr().out
+    assert workflow.read_text() == original
 
 
 def test_cli_shared_utc_boundaries_and_separate_json(provider, tmp_path, capsys):
@@ -320,6 +510,7 @@ def test_cli_shared_utc_boundaries_and_separate_json(provider, tmp_path, capsys)
     provider.fetch_billing_usage.assert_called_once_with("organization", "a", PERIOD)
     payload = json.loads(capsys.readouterr().out)
     hist, f = payload["cost_analysis"], payload["forecast"]
+    assert "budget_checks" not in f
     assert "forecast" not in hist and "billed" not in f
     assert D(f["estimated_amount_baseline"]) == D("1.80")
     assert D(f["calibration_error_pct"]) == D(-20)

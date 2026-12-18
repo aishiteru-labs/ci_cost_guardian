@@ -21,6 +21,22 @@ inputs:
     description: Use 1–90 complete UTC days to forecast 30 days. Enables usage and automatic Billing when authenticated.
     required: false
     default: ""
+  max-projected-minutes:
+    description: Optional 30-day baseline minute limit. Requires forecast-days.
+    required: false
+    default: ""
+  max-projected-usd:
+    description: Optional 30-day baseline USD estimate limit. Requires forecast-days.
+    required: false
+    default: ""
+  budget-warn-pct:
+    description: Warning percentage of a configured limit (1–100, defaults to 80).
+    required: false
+    default: ""
+  fail-on-budget:
+    description: Exit 1 when a configured forecast limit is exceeded.
+    required: false
+    default: "false"
   no-billing:
     description: Skip automatic forecast billing queries.
     required: false
@@ -77,6 +93,10 @@ runs:
         INPUT_FAIL_ON: ${{ inputs.fail-on }}
         INPUT_WITH_USAGE: ${{ inputs.with-usage }}
         INPUT_FORECAST_DAYS: ${{ inputs.forecast-days }}
+        INPUT_MAX_PROJECTED_MINUTES: ${{ inputs.max-projected-minutes }}
+        INPUT_MAX_PROJECTED_USD: ${{ inputs.max-projected-usd }}
+        INPUT_BUDGET_WARN_PCT: ${{ inputs.budget-warn-pct }}
+        INPUT_FAIL_ON_BUDGET: ${{ inputs.fail-on-budget }}
         INPUT_NO_BILLING: ${{ inputs.no-billing }}
         INPUT_REPO: ${{ inputs.repo }}
         INPUT_SINCE: ${{ inputs.since }}
@@ -107,7 +127,17 @@ runs:
           INPUT_WITH_USAGE=true
           INPUT_REPO="${INPUT_REPO:-${GITHUB_REPOSITORY:-}}"
           args+=(--forecast-days "$INPUT_FORECAST_DAYS")
+          # Append Markdown to GITHUB_STEP_SUMMARY from the same forecast, even on exit 1.
+          export CCG_ACTION_SUMMARY=1
         fi
+        [[ -z "$INPUT_MAX_PROJECTED_MINUTES" ]] || args+=(--max-projected-minutes "$INPUT_MAX_PROJECTED_MINUTES")
+        [[ -z "$INPUT_MAX_PROJECTED_USD" ]] || args+=(--max-projected-usd "$INPUT_MAX_PROJECTED_USD")
+        [[ -z "$INPUT_BUDGET_WARN_PCT" ]] || args+=(--budget-warn-pct "$INPUT_BUDGET_WARN_PCT")
+        case "$INPUT_FAIL_ON_BUDGET" in
+          true) args+=(--fail-on-budget) ;;
+          false) ;;
+          *) echo "Expected true or false for fail-on-budget." >&2; exit 2 ;;
+        esac
         case "$INPUT_WITH_USAGE" in
           true)
             if [[ "$cli_format" == sarif || "$cli_format" == html ]]; then

@@ -160,7 +160,7 @@ def test_badges_and_scan_summary(monkeypatch, columns, lang):
         ]
         output = format_text_report(report, elapsed_ms=Decimal("12.4"))
         live = format_text_report(report, with_usage=True, no_color=True)
-    assert "v3.1.0" in output and "offline" in output and "12.4 ms" in output
+    assert "v3.2.0" in output and "offline" in output and "12.4 ms" in output
     assert "live" in live.splitlines()[0] and "\x1b" not in live
     assert "--patch" in output and "1 high" in output
     lines = ANSI.sub("", output).splitlines()

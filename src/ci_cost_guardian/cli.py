@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from collections.abc import Sequence
 from dataclasses import replace
@@ -20,7 +21,16 @@ from ci_cost_guardian.cost_models import (
     TimePeriod,
 )
 from ci_cost_guardian.engine import analyze_path
-from ci_cost_guardian.forecast import build_forecast, forecast_to_dict, format_forecast_text
+from ci_cost_guardian.forecast import (
+    BudgetCheck,
+    CostForecast,
+    build_forecast,
+    evaluate_budget,
+    forecast_to_dict,
+    format_forecast_summary,
+    format_forecast_text,
+    validate_budget,
+)
 from ci_cost_guardian.html_report import format_html_report
 from ci_cost_guardian.i18n import language, tr
 from ci_cost_guardian.models import Severity
@@ -260,7 +270,73 @@ def build_parser() -> argparse.ArgumentParser:
             "Credit balance in USD for this window.", "Saldo de créditos em USD para a janela."
         ),
     )
+    budget = parser.add_argument_group(tr("Forecast budget", "Orçamento da previsão"))
+    budget.add_argument(
+        "--max-projected-minutes",
+        metavar="N",
+        help=tr(
+            "Baseline minute limit. Requires --forecast-days.",
+            "Limite de minutos do cenário base. Exige --forecast-days.",
+        ),
+    )
+    budget.add_argument(
+        "--max-projected-usd",
+        metavar="AMOUNT",
+        help=tr(
+            "Baseline estimate limit in USD. Requires --forecast-days.",
+            "Limite da estimativa base em USD. Exige --forecast-days.",
+        ),
+    )
+    budget.add_argument(
+        "--budget-warn-pct",
+        metavar="PCT",
+        help=tr(
+            "Warn at this percentage of a limit (1–100, default 80).",
+            "Alertar neste percentual do limite (1–100, padrão 80).",
+        ),
+    )
+    budget.add_argument(
+        "--fail-on-budget",
+        action="store_true",
+        help=tr(
+            "Exit 1 if a projected limit is exceeded.",
+            "Sair com código 1 se uma projeção ultrapassar o limite.",
+        ),
+    )
     return parser
+
+
+def _budget_options(args: argparse.Namespace) -> None:
+    has_limit = args.max_projected_minutes is not None or args.max_projected_usd is not None
+    if not has_limit:
+        if args.budget_warn_pct is not None or args.fail_on_budget:
+            raise ValueError(
+                tr(
+                    "Use --budget-warn-pct or --fail-on-budget with --max-projected-minutes or --max-projected-usd.",
+                    "Use --budget-warn-pct ou --fail-on-budget com --max-projected-minutes ou --max-projected-usd.",
+                )
+            )
+        return
+    if args.forecast_days is None:
+        raise ValueError(
+            tr(
+                "Budget limits require --forecast-days.",
+                "Limites de orçamento exigem --forecast-days.",
+            )
+        )
+    if args.budget_warn_pct is None:
+        args.budget_warn_pct = "80"
+    for field in ("max_projected_minutes", "max_projected_usd", "budget_warn_pct"):
+        raw = getattr(args, field)
+        if raw is not None:
+            try:
+                setattr(args, field, Decimal(raw))
+            except InvalidOperation:
+                flag = "--" + field.replace("_", "-")
+                raise ValueError(
+                    tr(f"Invalid decimal for {flag}.", f"Decimal inválido para {flag}.")
+                ) from None
+    validate_budget(args.max_projected_minutes, args.max_projected_usd, args.budget_warn_pct)
 
 
 def _timestamp(value: str) -> datetime:
@@ -273,6 +349,7 @@ def _timestamp(value: str) -> datetime:
 
 def _validate(args: argparse.Namespace) -> None:
     """Reject incompatible output modes and invalid usage windows."""
+    _budget_options(args)
     if args.repository is not None:
         if args.repository.count("/") != 1:
             raise ValueError(tr("Expected --repository OWNER/REPO.", "Use --repository DONO/REPO."))
@@ -532,6 +609,21 @@ def _main(argv: Sequence[str]) -> int:
         return _run(args)
 
 
+def _action_summary(forecast: CostForecast, checks: tuple[BudgetCheck, ...]) -> None:
+    """Only the composite Action opts into appending the runner's step summary."""
+    path = os.getenv("GITHUB_STEP_SUMMARY")
+    if os.getenv("CCG_ACTION_SUMMARY") != "1" or not path:
+        return
+    try:
+        with open(path, "a", encoding="utf-8") as summary:
+            summary.write(format_forecast_summary(forecast, checks))
+    except OSError:
+        print(
+            tr("Warning: cannot write step summary.", "Aviso: falha ao gravar o resumo da etapa."),
+            file=sys.stderr,
+        )
+
+
 def _run(args: argparse.Namespace) -> int:
     """Perform a single read-only scan and render one output stream."""
     parse_times = []
@@ -591,6 +683,7 @@ def _run(args: argparse.Namespace) -> int:
         output = format_sarif_report(report)
     else:
         output = format_json_report(report)
+    checks: tuple[BudgetCheck, ...] = ()
     if args.with_usage:
         args.auth_source = None
         args.billing_requested = bool(args.billing_scope)
@@ -606,6 +699,17 @@ def _run(args: argparse.Namespace) -> int:
                     billing_denied=args.billing_denied,
                     billing_disabled=args.no_billing,
                 )
+                if args.budget_warn_pct is not None:
+                    checks = evaluate_budget(
+                        forecast,
+                        max_minutes=args.max_projected_minutes,
+                        max_usd=args.max_projected_usd,
+                        warn_pct=args.budget_warn_pct,
+                    )
+                    for check in checks:
+                        if check.status == "unavailable":
+                            print(tr("Warning: ", "Aviso: ") + check.message, file=sys.stderr)
+                _action_summary(forecast, checks)
         output = with_costs(
             output,
             costs,
@@ -613,15 +717,19 @@ def _run(args: argparse.Namespace) -> int:
             no_color=args.no_color,
             billing_requested=args.billing_requested,
             auth_source=args.auth_source,
-            forecast_data=forecast_to_dict(forecast)
+            forecast_data=forecast_to_dict(forecast, checks)
             if forecast and args.format == "json"
             else None,
         )
         if forecast and args.format == "text":
-            output += "\n\n" + format_forecast_text(forecast, no_color=args.no_color)
+            output += "\n\n" + format_forecast_text(
+                forecast, no_color=args.no_color, budget_checks=checks
+            )
     if output:
         print(output, end="" if args.format == "patch" else "\n")
 
+    if args.fail_on_budget and any(check.status == "fail" for check in checks):
+        return 1
     if args.fail_on != "none":
         threshold = SEVERITY_RANK[args.fail_on]
         if any(SEVERITY_RANK[f.severity] >= threshold for f in report.findings):
