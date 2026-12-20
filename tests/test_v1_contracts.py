@@ -157,7 +157,7 @@ def test_financial_boundaries():
 
 def test_release_contract():
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
-    assert project["version"] == __version__ == "3.2.0"
+    assert project["version"] == __version__ == "4.0.0"
     assert project["dependencies"] == ["PyYAML>=6.0.1"]
     release = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())
     jobs = release["jobs"]
@@ -168,10 +168,8 @@ def test_release_contract():
     assert pub["steps"][0]["with"]["name"] == jobs["build"]["steps"][-1]["with"]["name"]
     assert pub["steps"][-1] == {
         "name": "Publish with PyPI Trusted Publishing",
-        "uses": "pypa/gh-action-pypi-publish@release/v1",
+        "uses": "pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086",
     }
     report = analyze_path(ROOT)
     assert not report.errors and report.workflows_scanned == 2
-    assert [(Path(f.file_path).name, f.rule_id, f.evidence) for f in report.findings] == [
-        ("release.yml", "CCG008", "uses: pypa/gh-action-pypi-publish@release/v1")
-    ]
+    assert not report.findings

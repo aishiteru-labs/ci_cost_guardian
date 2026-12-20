@@ -2,6 +2,14 @@
 
 All notable changes to CI Cost Guardian are documented in this file.
 
+## [4.0.0] - 2026-12-19
+
+- Preview and confirm safe local timeouts and retention changes. Keep per-batch backups, conflict checks and rollback. Static analysis and patch previews remain read-only.
+- Add a self-hosted dashboard with GitHub App OAuth, encrypted credentials, SQLite and an independent read-only worker.
+- Add directly attributed Actions billing rows, daily and monthly history, saved forecasts, weekday projections and rolling backtests. The 10% error target remains unverified with live accounts.
+- Expand optional budget checks to observed minutes, compute, storage and total Actions charges. Add financial HTML and explicitly opted-in SARIF metadata.
+- Keep PyYAML as the sole Python runtime dependency and retain the existing PyPI Trusted Publishing workflow.
+
 ## [3.2.0] - 2026-12-18
 
 - Add optional 30-day baseline minute and USD limits, a configurable warning percentage and `--fail-on-budget`. Missing estimates remain unavailable.

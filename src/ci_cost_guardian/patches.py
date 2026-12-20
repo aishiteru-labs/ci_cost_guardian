@@ -112,6 +112,8 @@ def format_patches(
     sources: dict[str, tuple[Workflow, str]],
     findings: list[Finding],
     demo: bool = False,
+    *,
+    plans: dict | None = None,
 ) -> tuple[str, list[str]]:
     """Build unified diffs and separate human diagnostics. No filesystem writes."""
     messages = []
@@ -141,10 +143,12 @@ def format_patches(
             root = yaml.compose(source, Loader=yaml.SafeLoader)
             expected = deepcopy(wf.raw)
             edits = {}
+            applied = []
             for f in items:
                 try:
                     index, lines = _insert(f, root, wf, expected)
                     edits.setdefault(index, []).extend(lines)
+                    applied.append((f.rule_id, f.location))
                 except (ValueError, KeyError, TypeError, IndexError, StopIteration):
                     messages.append(f"{f.rule_id} {name!r} — {skip}")
             if not edits:
@@ -160,6 +164,8 @@ def format_patches(
                 changed[-1] = changed[-1].removesuffix(ending)
             if parse_workflow_text("".join(changed), filename).raw != expected:
                 raise ValueError
+            if plans is not None:
+                plans[name] = (source, "".join(changed), applied)
             for line in difflib.unified_diff(original, changed, "a/" + name, "b/" + name):
                 patches.append(
                     line if line.endswith("\n") else line + "\n\\ No newline at end of file\n"

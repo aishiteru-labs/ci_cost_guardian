@@ -29,11 +29,11 @@ uvx ci-cost-guardian .
 pip install ci-cost-guardian
 ```
 
-These commands use the published PyPI package. For the v3 forecast before publication, [install from this checkout](#installation). Package installation can use the network. The scanner and demo run offline by default.
+These commands use the published PyPI package. For v4 before publication, [install from this checkout](#installation). Package installation can use the network. The scanner and demo run offline by default.
 
 ## Quickstart
 
-CI Cost Guardian helps maintainers find expensive CI patterns before a run. Inspect the exact YAML, check the risk of changing it, and decide what to test. No paid service, account or token is required for static analysis. The scanner never runs a job or edits workflow files.
+CI Cost Guardian helps maintainers find expensive CI patterns before a run. Inspect the exact YAML, check the risk of changing it, and decide what to test. No paid service, account or token is required for static analysis. The scanner never runs jobs. Writing workflow files requires a separate local command and confirmation.
 
 ```bash
 ci-cost-guardian demo                  # Bundled Express workflow
@@ -58,6 +58,27 @@ The [pinned workflow](benchmarks/workflows/expressjs__express/.github/workflows/
 ```
 
 Before adding path filters, check which jobs are required for merging. Skipping a required workflow can leave a pull request waiting for a check.
+
+## What changes in v4
+
+The CLI still starts offline. Choose the operation you need.
+
+| Goal | Command | Effect |
+| --- | --- | --- |
+| Inspect | `ci-cost-guardian .` | Local read-only scan |
+| Review | `ci-cost-guardian . --patch` | Unified diff, no writes |
+| Edit | `ci-cost-guardian . --apply --rules CCG003,CCG004` | Preview, confirmation, backup and local edits on POSIX |
+| Undo | `ci-cost-guardian . --rollback` | Review and restore the last eligible batch |
+
+For a **30-day forecast**, collect complete UTC days and save the evidence explicitly.
+
+```bash
+ci-cost-guardian . --with-usage --repo OWNER/REPO --forecast-days 30 --save-forecast forecast.json
+ci-cost-guardian . --history
+ci-cost-guardian . --reconcile
+```
+
+Inspect the forecast window before comparing it with later Billing. [Usage and comparison](docs/usage.md) explains the day boundaries and missing values. The [self-hosted dashboard](docs/online.md) uses GitHub App authorization, a separate worker, SQLite and Vault Transit. It never applies edits remotely.
 
 ## Capabilities
 
@@ -124,7 +145,13 @@ ci-cost-guardian . --patch > review.diff
 ci-cost-guardian demo --patch --lang pt-BR
 ```
 
-Only unified diffs go to stdout. Reasons for skipped edits go to stderr. Suggestions use a 60-minute job limit, seven-day artifact retention and PR-scoped cancellation for simple PR-only workflows. Review timing, retention policy and cancellation safety before applying changes. Anchored, ambiguous and unsupported cases are skipped. The tool never applies a patch.
+Only unified diffs go to stdout. Reasons for skipped edits go to stderr. Suggestions use a 60-minute job limit, seven-day artifact retention and PR-scoped cancellation for simple PR-only workflows. Review timing, retention policy and cancellation safety before applying changes. Anchored, ambiguous and unsupported cases are skipped. The preview never writes files.
+
+### Apply or undo local changes
+
+Run from a trusted repository root. `--apply` prints the exact diff to stderr and asks for `yes` or `sim`. `--yes` is explicit advance consent. Use `--backup-dir PATH` inside the workspace and repeat that option with `--rollback`. Backups and logs default to `.ci-cost-guardian/backups/`. Keep them private.
+
+Only safe CCG003 and CCG004 insertions are eligible. A rule filter such as `--rules CCG001,CCG003` keeps CCG001 preview-only because its proposed cancellation could stop runs. Release, deployment, publishing and privileged workflows are excluded. Check scripts and custom actions yourself before approving a diff. See [security boundaries](SECURITY.md).
 
 HTML is a standalone dark report. Severity, rule and text filters run locally. With JavaScript disabled all cards remain readable. Treat reports as sensitive because they contain literal workflow snippets.
 
@@ -132,10 +159,11 @@ Findings include severity, confidence, change risk, validation steps, literal YA
 
 ### Report formats
 
-The CLI supports four formats:
+The CLI supports four formats.
 
 ```bash
 ci-cost-guardian . --format text
+ci-cost-guardian . --format html
 ci-cost-guardian . --format json
 ci-cost-guardian . --format sarif
 ```
@@ -169,7 +197,7 @@ The following example shows how to upload a report to GitHub Code Scanning after
 
 ### GitHub Action
 
-The examples require the `v3.2.0` tag to be published.
+The examples require the `v4.0.0` tag to be published. See the [Action guide](docs/action.md) for permissions and artifact handling.
 
 The composite Action runs the CLI bundled with the selected tag. It requires Bash, Python 3.11+ (`python3`) and PyYAML 6.0.1+ on the runner. It does not install packages or contact GitHub during static analysis. For an offline runner, preinstall PyYAML in the Python environment and cache the Actions. On a fresh hosted runner, prepare the environment before analysis as shown below. Checkout and dependency setup can use the network.
 
@@ -182,7 +210,7 @@ The composite Action runs the CLI bundled with the selected tag. It requires Bas
     python-version: "3.11"
 - run: python3 -m pip install "PyYAML>=6.0.1"
 - name: Analyze workflows offline
-  uses: aishiteru-labs/ci_cost_guardian@v3.2.0
+  uses: aishiteru-labs/ci_cost_guardian@v4.0.0
   with:
     target: .
     format: terminal
@@ -192,7 +220,7 @@ The composite Action runs the CLI bundled with the selected tag. It requires Bas
 For a portable HTML report, use this analysis step. It writes `ci-cost-guardian.html` in the workspace and sets `html-file` without uploading anything.
 
 ```yaml
-- uses: aishiteru-labs/ci_cost_guardian@v3.2.0
+- uses: aishiteru-labs/ci_cost_guardian@v4.0.0
   id: report
   with:
     format: html
@@ -204,7 +232,7 @@ In SARIF mode, the Action writes `ci-cost-guardian.sarif` to the workspace, prin
 ```yaml
 - name: Analyze workflows as SARIF
   id: guardian
-  uses: aishiteru-labs/ci_cost_guardian@v3.2.0
+  uses: aishiteru-labs/ci_cost_guardian@v4.0.0
   with:
     target: .
     format: sarif
@@ -219,7 +247,7 @@ For history, grant the job `contents: read` and `actions: read`. With `with-usag
 
 ```yaml
 - name: Project the next 30 days for this repository
-  uses: aishiteru-labs/ci_cost_guardian@v3.2.0
+  uses: aishiteru-labs/ci_cost_guardian@v4.0.0
   with:
     forecast-days: "14"
     format: json
@@ -231,7 +259,7 @@ For history, grant the job `contents: read` and `actions: read`. With `with-usag
 
 ```yaml
 - name: Analyze usage history
-  uses: aishiteru-labs/ci_cost_guardian@v3.2.0
+  uses: aishiteru-labs/ci_cost_guardian@v4.0.0
   with:
     target: .
     with-usage: true
@@ -247,12 +275,17 @@ For history, grant the job `contents: read` and `actions: read`. With `with-usag
 | Input | Default | Purpose |
 | --- | --- | --- |
 | `target` | `.` | Repository root, workflow directory or YAML file. |
-| `format` | `terminal` | `terminal` or `text`, `json`, or static-only `html` and `sarif`. |
+| `format` | `terminal` | `terminal` or `text`, `json`, `html` or `sarif`. |
 | `fail-on` | `high` | Exit 1 at or above `info`, `low`, `medium` or `high`. Use `none` for reporting only. |
 | `with-usage` | `false` | Enable GitHub API calls for a date range. |
 | `forecast-days` | — | Enable usage for the last 1–90 complete UTC days and project 30 days. |
 | `max-projected-minutes` | — | Set a non-negative baseline minute limit. Requires `forecast-days`. |
 | `max-projected-usd` | — | Set a non-negative baseline estimate limit in USD. Requires `forecast-days`. |
+| `max-observed-minutes` | — | Limit measured job minutes in the selected window. |
+| `max-billed-usd` | — | Limit official Actions compute net USD. |
+| `max-storage-usd` | — | Limit directly attributable storage, artifact and cache net USD. |
+| `max-total-usd` | — | Limit net USD across directly attributable Actions items. |
+| `include-costs` | `false` | Allow financial metadata in SARIF. Review the report before sharing. |
 | `budget-warn-pct` | `80` with a limit | Warn at or above this percentage (1–100). |
 | `fail-on-budget` | `false` | Exit 1 if any configured limit is exceeded. |
 | `no-billing` | `false` | Disable automatic billing. Incompatible with an explicit billing scope. |
@@ -269,7 +302,7 @@ For history, grant the job `contents: read` and `actions: read`. With `with-usag
 
 ### Opt-in usage and billing analysis
 
-Only `--with-usage` enables GitHub requests. The provider checks an explicit in-memory token, `GITHUB_TOKEN`, `GH_TOKEN`, then `gh auth token`. Public history can run anonymously (60 requests/hour). For private repositories or Billing, use credentials with the required read access. The report exposes only `cost_analysis.auth_source`. The static scan and demo never invoke GitHub CLI. Use `--public` to model public repository pricing independently of authentication.
+In the CLI, only `--with-usage` enables GitHub requests. The provider checks an explicit in-memory token, `GITHUB_TOKEN`, `GH_TOKEN`, then `gh auth token`. Public history can run anonymously (60 requests/hour). For private repositories or Billing, use credentials with the required read access. The report exposes only `cost_analysis.auth_source`. The static scan and demo never invoke GitHub CLI. Use `--public` to model public repository pricing independently of authentication.
 
 ```bash
 ci-cost-guardian . \
@@ -301,7 +334,9 @@ ci-cost-guardian . --with-usage --repo OWNER/REPO --forecast-days 14 --no-billin
 ci-cost-guardian . --with-usage --repo OWNER/REPO --forecast-days 30 --billing-scope organization --format json
 ```
 
-The separate `forecast` section projects rounded job minutes and the window estimate at 80%, 100% and 125% of the daily pace. These are fixed scenarios, not confidence intervals. The terminal compares the scenarios side by side. Each runner bar shows its share of observed minutes, with projected minutes at baseline. The projection scales any allowance and credit effects proportionally without modeling renewals. Missing estimates appear as `unavailable` in English text and remain `null` in JSON.
+With at least 21 complete daily observations and a priced estimate, the model averages matching weekdays across up to four weeks. Otherwise the baseline scales the window by duration. The 80%, 100% and 125% scenarios do not express probability. The [model notes](docs/usage.md#what-the-error-measures) cover allowances, historical discounts, storage and missing data.
+
+The target is daily mean absolute percentage error of at most 10% against matching GitHub Billing. We have no verified live result for this target. Inspect the number of comparable days and uncertainty reasons alongside the score.
 
 The signed calibration error is `(priced_subtotal - gross_amount) / gross_amount × 100` for the historical window. Positive values mean the subtotal exceeded gross billing. The subtotal includes any weighted minute allowance and precedes USD allowances and credits. Calibration requires a complete estimate and comparable positive gross billing. It neither adjusts projected amounts nor indicates actual payment.
 
@@ -355,7 +390,8 @@ The benchmark does not use the network.
 
 > **Live validation pending.** The test suite uses offline fixtures for the GitHub Billing API. A live billing query and an end-to-end SARIF upload to GitHub Code Scanning still need verification. SARIF generation is covered by local tests.
 
-- HTML, SARIF, patches and plain TSV are static only. Use `text` or `json` with `--with-usage`.
+- Patches and TSV remain static. HTML can include financial data. SARIF requires `--include-costs` to embed it. Do not upload financial reports to public systems.
+- The dashboard requires operator configuration and has been tested with simulated GitHub and Vault responses. It is intended for a single owner.
 
 - Static YAML cannot measure historical duration, run frequency, or real spend.
 - Dynamic matrices are skipped when their cardinality cannot be established statically.
@@ -376,7 +412,7 @@ All HTTP scenarios in the test suite use offline fixtures and mocks.
 
 ### Release builds
 
-Pushing a `v*` tag runs the same checks as CI, including the local composite Action. The release job checks that the tag matches the version in `pyproject.toml` before running `python -m build`. Download the source distribution and wheel from the `python-distributions` workflow artifact within 14 days. A separate `publish` job downloads that artifact and uses OIDC via `pypa/gh-action-pypi-publish@release/v1`. Before pushing a release tag, configure the PyPI Trusted Publisher for `aishiteru-labs/ci_cost_guardian`, workflow `release.yml` and environment `pypi`. Restrict the environment to trusted release tags. No PyPI API token is needed. The workflow does not create a GitHub Release.
+Pushing a `v*` tag runs the same checks as CI, including the local composite Action. The release job checks that the tag matches the version in `pyproject.toml` before running `python -m build`. Download the source distribution and wheel from the `python-distributions` workflow artifact within 14 days. A separate `publish` job downloads that artifact and uses OIDC via `pypa/gh-action-pypi-publish`, pinned to a full commit SHA from `release/v1`. Before pushing a release tag, configure the PyPI Trusted Publisher for `aishiteru-labs/ci_cost_guardian`, workflow `release.yml` and environment `pypi`. Restrict the environment to trusted release tags. No PyPI API token is needed. The workflow does not create a GitHub Release.
 
 ## License
 

@@ -1,4 +1,4 @@
-"""Billing Usage. Somente linhas diretas de Actions em minutos para o repositório."""
+"""Collect Actions usage rows. Keep legacy compute totals restricted to direct minutes."""
 
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -30,6 +30,12 @@ def _number(value):
 
 
 def _item(row):
+    if (
+        row.get("currency", "USD") != "USD"
+        or not isinstance(row.get("unitType"), str)
+        or not row.get("unitType")
+    ):
+        raise ValueError
     qty = _number(row["quantity"])
     if qty is None or not isinstance(row["sku"], str) or not row["sku"]:
         raise ValueError
@@ -83,10 +89,7 @@ def fetch_billing(client, scope, account, period):
             )
             for row in c.rows(path, "usageItems", 10, year=day.year, month=day.month):
                 try:
-                    if row["product"].casefold() != "actions" or row["unitType"].casefold() not in {
-                        "minute",
-                        "minutes",
-                    }:
+                    if row["product"].casefold() != "actions":
                         continue
                     date = datetime.fromisoformat(row["date"]).date()
                     if not day <= date < min(next_month, end.date()):

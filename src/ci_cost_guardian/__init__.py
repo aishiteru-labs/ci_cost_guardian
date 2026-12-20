@@ -1,3 +1,3 @@
-"""Read-only CI workflow checks and optional GitHub usage reports."""
+"""Offline CI checks, reviewed local changes and opt-in GitHub cost analysis."""
 
-__version__ = "3.2.0"
+__version__ = "4.0.0"

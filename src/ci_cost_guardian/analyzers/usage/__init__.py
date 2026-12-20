@@ -111,6 +111,7 @@ class GitHubUsageAnalyzer:
                 "label": label,
                 "sku": sku,
                 "cancelled": job.conclusion == "cancelled",
+                "failed": job.conclusion == "failure",
             }
             records.append(record)
             groups[category, label].append(record)

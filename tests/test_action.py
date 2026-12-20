@@ -210,3 +210,31 @@ def test_action_rejects_unsafe_targets(tmp_path):
     for inputs in ({"target": "../"}, {"format": "html", "with-usage": "true"}):
         assert run_action(tmp_path, token=TOKEN, **inputs).returncode == 2
     assert not list(tmp_path.iterdir())
+
+
+def test_v4_budget_arguments(tmp_path):
+    result = run_action(
+        tmp_path,
+        stub=True,
+        repository="a/b",
+        **{
+            "forecast-days": "28",
+            "max-observed-minutes": "100",
+            "max-total-usd": "2.50",
+            "max-storage-usd": "0",
+            "max-billed-usd": "2",
+            "include-costs": "true",
+            "format": "text",
+        },
+    )
+    assert result.returncode == 0
+    args = result.stdout
+    for item in (
+        "--max-observed-minutes=100",
+        "--max-total-usd=2.50",
+        "--max-storage-usd=0",
+        "--max-billed-usd=2",
+        "--include-costs",
+    ):
+        assert item in args
+    assert "--apply" not in args

@@ -12,7 +12,7 @@ from decimal import Decimal, InvalidOperation
 from importlib.resources import as_file, files
 from time import perf_counter_ns
 
-from ci_cost_guardian import __version__
+from ci_cost_guardian import __version__, changes, extensions, ledger
 from ci_cost_guardian.analyzers.usage import GitHubUsageAnalyzer
 from ci_cost_guardian.cost_models import (
     BilledCost,
@@ -51,6 +51,10 @@ from ci_cost_guardian.reporter import (
     format_text_report,
     with_costs,
 )
+
+from .parser import WorkflowParseError
+from .redaction import redact
+from .safe_files import LocalError
 
 SEVERITY_RANK: dict[Severity, int] = {
     "info": 0,
@@ -124,8 +128,8 @@ def build_parser() -> argparse.ArgumentParser:
         choices=("text", "json", "sarif", "html"),
         default="text",
         help=tr(
-            "Text, JSON, offline HTML or SARIF 2.1.0 for Code Scanning (static findings only).",
-            "Texto, JSON, HTML offline ou SARIF 2.1.0 para Code Scanning (somente análise estática).",
+            "Text, JSON, offline HTML or SARIF 2.1.0 for Code Scanning.",
+            "Texto, JSON, HTML offline ou SARIF 2.1.0 para Code Scanning.",
         ),
     )
     output.add_argument(
@@ -303,11 +307,16 @@ def build_parser() -> argparse.ArgumentParser:
             "Sair com código 1 se uma projeção ultrapassar o limite.",
         ),
     )
+    extensions.add_options(parser)
     return parser
 
 
 def _budget_options(args: argparse.Namespace) -> None:
-    has_limit = args.max_projected_minutes is not None or args.max_projected_usd is not None
+    has_limit = (
+        bool(args.extra_limits)
+        or args.max_projected_minutes is not None
+        or args.max_projected_usd is not None
+    )
     if not has_limit:
         if args.budget_warn_pct is not None or args.fail_on_budget:
             raise ValueError(
@@ -349,6 +358,7 @@ def _timestamp(value: str) -> datetime:
 
 def _validate(args: argparse.Namespace) -> None:
     """Reject incompatible output modes and invalid usage windows."""
+    extensions.validate(args)
     _budget_options(args)
     if args.repository is not None:
         if args.repository.count("/") != 1:
@@ -359,18 +369,11 @@ def _validate(args: argparse.Namespace) -> None:
         raise ValueError(
             tr("Use --verbose with --format text.", "Use --verbose com --format text.")
         )
-    if args.format in ("plain", "patch", "html") and args.with_usage:
+    if args.format in ("plain", "patch") and args.with_usage:
         raise ValueError(
             tr(
                 "Use --format text or --format json with --with-usage.",
                 "Use --format text ou --format json com --with-usage.",
-            )
-        )
-    if args.format == "sarif" and args.with_usage:
-        raise ValueError(
-            tr(
-                "SARIF supports static findings only. Use text or json with --with-usage.",
-                "SARIF cobre apenas achados estáticos. Use text ou json com --with-usage.",
             )
         )
     if args.forecast_days is not None:
@@ -514,13 +517,14 @@ def _repository_bill(provider: GitHubActionsProvider, args: argparse.Namespace) 
             if fallback and (denied or not result.unavailable_reason):
                 continue
             args.billing_denied = denied
+        args.billing_result = result
         return repository_billing(result, args.repo, args.period)
     raise AssertionError("No billing scope selected")
 
 
-def _collect(args: argparse.Namespace) -> CostReconciliation:
+def _collect(args: argparse.Namespace, provider=None) -> CostReconciliation:
     """Collect history and billing separately after explicit opt-in."""
-    provider = GitHubActionsProvider()
+    provider = provider if provider is not None else GitHubActionsProvider()
     args.auth_source = provider.client.auth_source
     args.billing_requested = bool(args.billing_scope) or (
         args.forecast_days is not None
@@ -543,7 +547,7 @@ def _collect(args: argparse.Namespace) -> CostReconciliation:
             credits=args.credits,
         )
     except ProviderError as exc:
-        message = str(exc)
+        message = redact(str(exc))
         if isinstance(exc, ProviderRateLimitError):
             message += tr(
                 f" Retry in {exc.retry_after_seconds} s.", f" Aguarde {exc.retry_after_seconds} s."
@@ -561,7 +565,7 @@ def _collect(args: argparse.Namespace) -> CostReconciliation:
                 unavailable_reason=tr("Billing access denied.", "Acesso ao faturamento negado."),
             )
         except ProviderError as exc:
-            message = str(exc)
+            message = redact(str(exc))
             if isinstance(exc, ProviderRateLimitError):
                 message += tr(
                     f" Retry in {exc.retry_after_seconds} s.",
@@ -583,6 +587,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     selector.add_argument("--lang", default="en")
     opts, _ = selector.parse_known_args(argv)
     with language(opts.lang):
+        if any(redact(value) != value for value in argv):
+            print(
+                tr("Sensitive argument rejected.", "Argumento sensível rejeitado."), file=sys.stderr
+            )
+            return 2
         return _main(argv)
 
 
@@ -606,7 +615,27 @@ def _main(argv: Sequence[str]) -> int:
         )
     # Preserve the established machine report locale.
     with language(args.lang if args.format in ("plain", "text", "patch", "html") else "pt-BR"):
-        return _run(args)
+        try:
+            return _run(args)
+        except (
+            OSError,
+            EOFError,
+            ValueError,
+            KeyError,
+            TypeError,
+            ArithmeticError,
+            WorkflowParseError,
+            RecursionError,
+            AttributeError,
+        ) as exc:
+            if not (args.edit or args.ledger):
+                raise
+            message = tr(
+                "Local operation stopped. Check consent, paths, conflicts and backups.",
+                "Operação local interrompida. Confira a confirmação, os caminhos, os conflitos e backups.",
+            )
+            print(str(exc) if isinstance(exc, LocalError) else message, file=sys.stderr)
+            return 2
 
 
 def _action_summary(forecast: CostForecast, checks: tuple[BudgetCheck, ...]) -> None:
@@ -625,9 +654,11 @@ def _action_summary(forecast: CostForecast, checks: tuple[BudgetCheck, ...]) -> 
 
 
 def _run(args: argparse.Namespace) -> int:
-    """Perform a single read-only scan and render one output stream."""
+    """Run a static scan, then only the optional operations selected by the user."""
     parse_times = []
-    sources = {} if args.format == "patch" else None
+    extra = {}
+    current = None
+    sources = {} if args.format == "patch" or args.edit else None
     started = perf_counter_ns()
     try:
         if args.target == "demo":
@@ -651,6 +682,11 @@ def _run(args: argparse.Namespace) -> int:
         )
         return 2
 
+    if args.edit:
+        with language(args.lang):
+            extra["changes"] = changes.execute(args, report, sources)
+        if extra["changes"]["files"]:
+            report = analyze_path(args.target, repository=args.repository)
     if args.format in ("text", "plain", "patch"):
         for error in report.errors:
             print(
@@ -665,7 +701,7 @@ def _run(args: argparse.Namespace) -> int:
             args.target, sources, report.findings, args.target == "demo"
         )
         for message in messages:
-            print(message, file=sys.stderr)
+            print(redact(message), file=sys.stderr)
     elif args.format == "plain":
         output = format_plain_report(report)
     elif args.format == "text":
@@ -677,8 +713,18 @@ def _run(args: argparse.Namespace) -> int:
             include_errors=False,
             elapsed_ms=Decimal(perf_counter_ns() - started) / 1_000_000,
         )
+        if args.edit:
+            output = output.replace(
+                tr("read-only", "somente leitura"), tr("local edits", "alterações locais"), 1
+            )
     elif args.format == "html":
         output = format_html_report(report, sum(parse_times))
+        if args.with_usage or args.edit:
+            output = output.replace(
+                "● Offline · " + tr("Read-only", "Somente leitura"),
+                "● "
+                + ("GitHub API" if args.with_usage else tr("Local edits", "Alterações locais")),
+            )
     elif args.format == "sarif":
         output = format_sarif_report(report)
     else:
@@ -699,34 +745,57 @@ def _run(args: argparse.Namespace) -> int:
                     billing_denied=args.billing_denied,
                     billing_disabled=args.no_billing,
                 )
+                current = ledger.snapshot(args, costs, forecast)
+                if current["source"]["forecast"] == "weekday":
+                    forecast = ledger.align_forecast(forecast, current)
                 if args.budget_warn_pct is not None:
                     checks = evaluate_budget(
                         forecast,
                         max_minutes=args.max_projected_minutes,
                         max_usd=args.max_projected_usd,
                         warn_pct=args.budget_warn_pct,
+                        limits=args.extra_limits,
+                        evidence=current,
+                        gate="fail" if args.fail_on_budget else "warn",
                     )
                     for check in checks:
                         if check.status == "unavailable":
                             print(tr("Warning: ", "Aviso: ") + check.message, file=sys.stderr)
                 _action_summary(forecast, checks)
-        output = with_costs(
-            output,
-            costs,
-            as_json=args.format == "json",
-            no_color=args.no_color,
-            billing_requested=args.billing_requested,
-            auth_source=args.auth_source,
-            forecast_data=forecast_to_dict(forecast, checks)
-            if forecast and args.format == "json"
-            else None,
-        )
+        if current is None:
+            current = ledger.snapshot(args, costs)
+        extra["evidence"] = current
+        if args.format in ("text", "json"):
+            output = with_costs(
+                output,
+                costs,
+                as_json=args.format == "json",
+                no_color=args.no_color,
+                billing_requested=args.billing_requested,
+                auth_source=args.auth_source,
+                forecast_data=forecast_to_dict(forecast, checks)
+                if forecast and args.format == "json"
+                else None,
+            )
+        else:
+            extra["cost_analysis"] = {
+                "auth_source": args.auth_source,
+                "observed_minutes": current["observed_minutes"],
+                "estimated": current["estimated_amount"],
+                "billed": current["billed_amount"],
+            }
+            if forecast:
+                extra["forecast"] = forecast_to_dict(forecast, checks)
         if forecast and args.format == "text":
             output += "\n\n" + format_forecast_text(
                 forecast, no_color=args.no_color, budget_checks=checks
             )
+    if args.ledger:
+        extra.update(ledger.local(args, current))
+    with language(args.lang):
+        output = extensions.render(output, args.format, extra)
     if output:
-        print(output, end="" if args.format == "patch" else "\n")
+        print(redact(output), end="" if args.format == "patch" else "\n")
 
     if args.fail_on_budget and any(check.status == "fail" for check in checks):
         return 1

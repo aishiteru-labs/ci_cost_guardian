@@ -40,8 +40,6 @@ jobs:
       - name: Check our workflows offline
         uses: ./
         with:
-          # The release workflow intentionally uses the PyPA release/v1 channel.
-          # tests/test_v1_contracts.py checks the exact allowed finding.
           fail-on: medium
       - name: Generate SARIF from the pinned Express workflow
         uses: ./

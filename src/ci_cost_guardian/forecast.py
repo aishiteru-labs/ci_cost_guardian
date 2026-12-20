@@ -19,7 +19,12 @@ RunnerProjection = tuple[str, Decimal, Decimal, Decimal]
 _LOW = Decimal("0.8")
 _HIGH = Decimal("1.25")
 BudgetMetric = Literal[
-    "projected_minutes_baseline", "estimated_amount_baseline", "observed_minutes"
+    "projected_minutes_baseline",
+    "estimated_amount_baseline",
+    "observed_minutes",
+    "billed_amount",
+    "storage_amount",
+    "total_amount",
 ]
 BudgetStatus = Literal["pass", "warn", "fail", "unavailable"]
 
@@ -32,6 +37,12 @@ class BudgetCheck:
     status: BudgetStatus
     ratio_pct: Decimal | None
     message: str
+    gate: str = "warn"
+    confidence: str = "low"
+    window: str = "30d"
+    notes: str = ""
+    source: str = "forecast"
+    data_status: str = "ESTIMATED"
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,12 +64,16 @@ class CostForecast:
     calibration_error_pct: Decimal | None
     warnings: tuple[str, ...]
     currency: str | None = None
+    model: str = "linear"
 
 
 def _metric_label(metric: BudgetMetric) -> str:
     return {
         "projected_minutes_baseline": tr("Projected minutes", "Minutos projetados"),
         "estimated_amount_baseline": tr("Estimated USD", "Estimativa em USD"),
+        "billed_amount": tr("Billed compute USD", "Computação USD"),
+        "storage_amount": tr("Storage USD", "Armazenamento USD"),
+        "total_amount": tr("Total Actions USD", "Total Actions USD"),
         "observed_minutes": tr("Observed minutes", "Minutos observados"),
     }[metric]
 
@@ -82,18 +97,43 @@ def evaluate_budget(
     max_minutes: Decimal | None = None,
     max_usd: Decimal | None = None,
     warn_pct: Decimal = Decimal(80),
+    limits=None,
+    evidence=None,
+    gate="warn",
 ) -> tuple[BudgetCheck, ...]:
     """Evaluate baseline projections only, without changing the forecast or its inputs."""
     validate_budget(max_minutes, max_usd, warn_pct)
     checks = []
-    for metric, actual, limit in (
+    evidence = evidence or {}
+    if gate not in ("warn", "fail"):
+        raise ValueError("Invalid gate")
+    pairs = [
         ("projected_minutes_baseline", forecast.projected_minutes_baseline, max_minutes),
         (
             "estimated_amount_baseline",
             forecast.estimated_amount_baseline if forecast.currency == "USD" else None,
             max_usd,
         ),
-    ):
+    ]
+    for metric, limit in (limits or {}).items():
+        validate_decimal(limit, "limit")
+        if metric == "observed_minutes":
+            actual = (
+                forecast.observed_minutes
+                if evidence.get("usage_status", "OBSERVED") == "OBSERVED"
+                else None
+            )
+        elif metric in ("billed_amount", "storage_amount", "total_amount"):
+            actual = (
+                evidence.get(metric)
+                if evidence.get("currency") == "USD" and evidence.get("billing_status") == "BILLED"
+                else None
+            )
+        else:
+            raise ValueError("Invalid budget metric")
+        pairs.append((metric, actual, limit))
+    for metric, actual, limit in pairs:
+        validate_decimal(actual, "actual")
         if limit is None:
             continue
         ratio = None
@@ -119,8 +159,42 @@ def evaluate_budget(
             # A zero limit allows only a measured zero. Its percentage stays undefined.
             status = "pass"
             detail = tr("within budget", "dentro do orçamento")
+        projected = metric.endswith("_baseline")
+        source = (
+            "forecast"
+            if projected
+            else "github_actions_jobs"
+            if metric == "observed_minutes"
+            else "github_billing_usage"
+        )
+        state = (
+            "ESTIMATED"
+            if projected
+            else evidence.get("usage_status", "OBSERVED")
+            if metric == "observed_minutes"
+            else evidence.get("billing_status", "UNAVAILABLE")
+        )
+        if actual is None and state not in ("PARTIAL", "STALE"):
+            state = "UNAVAILABLE"
         checks.append(
-            BudgetCheck(metric, actual, limit, status, ratio, f"{_metric_label(metric)}: {detail}.")
+            BudgetCheck(
+                metric,
+                actual,
+                limit,
+                status,
+                ratio,
+                f"{_metric_label(metric)}: {detail}.",
+                gate,
+                evidence.get("confidence", "low")
+                if projected
+                else "high"
+                if actual is not None
+                else "low",
+                f"{forecast.horizon_days if projected else forecast.window_days}d",
+                detail,
+                source,
+                state,
+            )
         )
     return tuple(checks)
 
@@ -403,8 +477,12 @@ def format_forecast_text(
     lines.extend(
         term.flow(
             tr(
-                "Linear scenarios based on observed pace. No confidence intervals.",
-                "Cenários lineares pelo ritmo observado. Sem intervalos de confiança.",
+                "Weekday scenarios. No confidence intervals."
+                if f.model == "weekday"
+                else "Linear scenarios based on observed pace. No confidence intervals.",
+                "Cenários por dia da semana. Sem intervalos de confiança."
+                if f.model == "weekday"
+                else "Cenários lineares pelo ritmo observado. Sem intervalos de confiança.",
             ),
             "muted",
         )

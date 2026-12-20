@@ -103,6 +103,7 @@ class CostCalculator:
             source_refs=tuple(sorted(refs)),
             metadata={
                 "repository": observed.repository,
+                "public": public,
                 "lines": lines,
                 "allowance_minutes": allowance_minutes,
                 "allowance_used": allowance_minutes - remaining,

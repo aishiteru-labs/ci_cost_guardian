@@ -6,7 +6,7 @@ inputs:
     required: false
     default: "."
   format:
-    description: Use terminal (alias for text), text, json, html, or sarif. HTML and SARIF are static only.
+    description: Use terminal (alias for text), text, json, html, or sarif. Financial SARIF requires include-costs.
     required: false
     default: terminal
   fail-on:
@@ -29,6 +29,26 @@ inputs:
     description: Optional 30-day baseline USD estimate limit. Requires forecast-days.
     required: false
     default: ""
+  max-observed-minutes:
+    description: Measured minutes.
+    default: ""
+    required: false
+  max-billed-usd:
+    description: Billed compute USD.
+    default: ""
+    required: false
+  max-storage-usd:
+    description: Billed storage USD.
+    default: ""
+    required: false
+  max-total-usd:
+    description: Total Actions net USD.
+    default: ""
+    required: false
+  include-costs:
+    description: Consent to embed financial metadata in SARIF.
+    default: "false"
+    required: false
   budget-warn-pct:
     description: Warning percentage of a configured limit (1–100, defaults to 80).
     required: false
@@ -95,6 +115,11 @@ runs:
         INPUT_FORECAST_DAYS: ${{ inputs.forecast-days }}
         INPUT_MAX_PROJECTED_MINUTES: ${{ inputs.max-projected-minutes }}
         INPUT_MAX_PROJECTED_USD: ${{ inputs.max-projected-usd }}
+        INPUT_MAX_OBSERVED_MINUTES: ${{ inputs.max-observed-minutes }}
+        INPUT_MAX_BILLED_USD: ${{ inputs.max-billed-usd }}
+        INPUT_MAX_STORAGE_USD: ${{ inputs.max-storage-usd }}
+        INPUT_MAX_TOTAL_USD: ${{ inputs.max-total-usd }}
+        INPUT_INCLUDE_COSTS: ${{ inputs.include-costs }}
         INPUT_BUDGET_WARN_PCT: ${{ inputs.budget-warn-pct }}
         INPUT_FAIL_ON_BUDGET: ${{ inputs.fail-on-budget }}
         INPUT_NO_BILLING: ${{ inputs.no-billing }}
@@ -133,6 +158,10 @@ runs:
         [[ -z "$INPUT_MAX_PROJECTED_MINUTES" ]] || args+=(--max-projected-minutes "$INPUT_MAX_PROJECTED_MINUTES")
         [[ -z "$INPUT_MAX_PROJECTED_USD" ]] || args+=(--max-projected-usd "$INPUT_MAX_PROJECTED_USD")
         [[ -z "$INPUT_BUDGET_WARN_PCT" ]] || args+=(--budget-warn-pct "$INPUT_BUDGET_WARN_PCT")
+        [[ -z "$INPUT_MAX_OBSERVED_MINUTES" ]] || args+=("--max-observed-minutes=$INPUT_MAX_OBSERVED_MINUTES")
+        [[ -z "$INPUT_MAX_BILLED_USD" ]] || args+=("--max-billed-usd=$INPUT_MAX_BILLED_USD")
+        [[ -z "$INPUT_MAX_STORAGE_USD" ]] || args+=("--max-storage-usd=$INPUT_MAX_STORAGE_USD")
+        [[ -z "$INPUT_MAX_TOTAL_USD" ]] || args+=("--max-total-usd=$INPUT_MAX_TOTAL_USD")
         case "$INPUT_FAIL_ON_BUDGET" in
           true) args+=(--fail-on-budget) ;;
           false) ;;
@@ -140,10 +169,11 @@ runs:
         esac
         case "$INPUT_WITH_USAGE" in
           true)
-            if [[ "$cli_format" == sarif || "$cli_format" == html ]]; then
-              echo "Usage requires terminal, text, or json output." >&2
-              exit 2
-            fi
+            case "$INPUT_INCLUDE_COSTS" in
+              true) args+=(--include-costs) ;;
+              false) ;;
+              *) exit 2 ;;
+            esac
             args+=(--with-usage)
             ;;
           false) unset GITHUB_TOKEN GH_TOKEN ;;
